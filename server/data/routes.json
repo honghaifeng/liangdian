@@ -1,5 +1,25 @@
 [
   {
+    "id": 99,
+    "name": "支付测试 · 1元体验团",
+    "image": "https://liangdian-assets-2026.oss-cn-hangzhou.aliyuncs.com/routes/1.jpg",
+    "level": "体验",
+    "price": 1,
+    "childPrice": 1,
+    "sessions": [
+      {
+        "date": "12.05",
+        "week": "周六",
+        "left": 99
+      },
+      {
+        "date": "12.06",
+        "week": "周日",
+        "left": 99
+      }
+    ]
+  },
+  {
     "id": 1,
     "name": "徽杭古道 · 春日徒步穿越",
     "image": "https://liangdian-assets-2026.oss-cn-hangzhou.aliyuncs.com/routes/1.jpg",
