@@ -14,3 +14,4 @@ __pycache__/
 *.pem
 *.p12
 apiclient_key*
+project.private.config.json

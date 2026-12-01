@@ -10,6 +10,8 @@ import type {
 const BASE_URL = 'https://ld.fronted.love/api';
 const TOKEN_KEY = 'liangdian-token-v2';
 
+export const wxacodeUrl = (routeId: number) => `${BASE_URL}/wxacode/${routeId}`;
+
 export interface CreateOrderPayload {
   routeId: number;
   sessionIndex: number;

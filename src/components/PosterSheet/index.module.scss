@@ -204,50 +204,33 @@
   color: $color-primary;
 }
 
-.qr {
-  position: relative;
+.qrImage {
   width: 152rpx;
   height: 152rpx;
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  grid-template-rows: repeat(7, 1fr);
   padding: 6rpx;
   background: #fff;
   border: 1rpx solid $color-border;
   flex-shrink: 0;
+  box-sizing: border-box;
 }
 
-.qrCell {
-  background: transparent;
-}
-
-.qrCellOn {
-  background: $color-primary-dark;
-}
-
-.qrCornerTopLeft,
-.qrCornerTopRight,
-.qrCornerBottomLeft {
-  position: absolute;
-  width: 40rpx;
-  height: 40rpx;
-  border: 8rpx solid $color-primary-dark;
+.qrFallback {
+  width: 152rpx;
+  height: 152rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4rpx;
   background: #fff;
+  border: 1rpx dashed $color-border;
+  flex-shrink: 0;
+  box-sizing: border-box;
 }
 
-.qrCornerTopLeft {
-  top: 6rpx;
-  left: 6rpx;
-}
-
-.qrCornerTopRight {
-  top: 6rpx;
-  right: 6rpx;
-}
-
-.qrCornerBottomLeft {
-  bottom: 6rpx;
-  left: 6rpx;
+.qrFallbackText {
+  font-size: 20rpx;
+  color: $color-text-tertiary;
 }
 
 .tip {

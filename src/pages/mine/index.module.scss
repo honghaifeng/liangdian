@@ -186,6 +186,30 @@
   }
 }
 
+.entryContact {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  width: 100%;
+  margin: 0;
+  padding: 28rpx 0;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  border-bottom: 1rpx solid $color-divider;
+  line-height: inherit;
+  font-size: inherit;
+  text-align: left;
+
+  &::after {
+    border: none;
+  }
+
+  &:last-child {
+    border-bottom: none;
+  }
+}
+
 .entryIcon {
   font-size: 30rpx;
   line-height: 1;

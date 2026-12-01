@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, ScrollView, Button } from '@tarojs/components';
 import classnames from 'classnames';
 import type { RouteSession } from '@/types';
-import { formatSessionRest } from '@/utils/format';
+import { formatSessionRest, isSessionExpired } from '@/utils/format';
 import styles from './index.module.scss';
 
 interface SessionSheetProps {
@@ -48,39 +48,49 @@ const SessionSheet: React.FC<SessionSheetProps> = ({
           </Text>
         </View>
         <ScrollView scrollY className={styles.list}>
-          {sessions.map((session, index) => (
-            <View
-              key={session.date}
-              className={classnames(
-                styles.item,
-                selected === index && styles.itemOn,
-                session.left <= 0 && styles.itemDisabled
-              )}
-              onClick={() => {
-                if (session.left <= 0) return;
-                setSelected(index);
-              }}
-            >
-              <View className={styles.dateCol}>
-                <Text className={styles.date}>{session.date}</Text>
-                <Text className={styles.week}>{session.week}</Text>
-              </View>
-              <View className={styles.mid}>
-                {session.note ? <Text className={styles.flag}>🌙 {session.note}</Text> : null}
-              </View>
-              <View className={styles.right}>
-                <Text
-                  className={classnames(
-                    styles.rest,
-                    session.left > 10 ? styles.restMany : styles.restFew
+          {sessions.map((session, index) => {
+            const expired = isSessionExpired(session.date);
+            const disabled = session.left <= 0 || expired;
+            return (
+              <View
+                key={session.date}
+                className={classnames(
+                  styles.item,
+                  selected === index && styles.itemOn,
+                  disabled && styles.itemDisabled
+                )}
+                onClick={() => {
+                  if (disabled) return;
+                  setSelected(index);
+                }}
+              >
+                <View className={styles.dateCol}>
+                  <Text className={styles.date}>{session.date}</Text>
+                  <Text className={styles.week}>{session.week}</Text>
+                </View>
+                <View className={styles.mid}>
+                  {session.note ? <Text className={styles.flag}>🌙 {session.note}</Text> : null}
+                </View>
+                <View className={styles.right}>
+                  {expired ? (
+                    <Text className={styles.rest}>已过期</Text>
+                  ) : (
+                    <>
+                      <Text
+                        className={classnames(
+                          styles.rest,
+                          session.left > 10 ? styles.restMany : styles.restFew
+                        )}
+                      >
+                        {formatSessionRest(session.left)}
+                      </Text>
+                      <Text className={styles.price}>¥{price}</Text>
+                    </>
                   )}
-                >
-                  {formatSessionRest(session.left)}
-                </Text>
-                <Text className={styles.price}>¥{price}</Text>
+                </View>
               </View>
-            </View>
-          ))}
+            );
+          })}
         </ScrollView>
         <View className={styles.foot}>
           <Button

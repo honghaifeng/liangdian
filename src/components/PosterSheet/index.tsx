@@ -3,6 +3,7 @@ import { View, Text, Image, Canvas } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import classnames from 'classnames';
 import type { Route } from '@/types';
+import { wxacodeUrl } from '@/services/api';
 import styles from './index.module.scss';
 
 interface PosterSheetProps {
@@ -23,54 +24,10 @@ const wrapText = (text: string, perLine: number, maxLines: number) => {
   return lines;
 };
 
-const drawFakeQr = (
-  ctx: ReturnType<typeof Taro.createCanvasContext>,
-  x: number,
-  y: number,
-  size: number,
-  seed: number
-) => {
-  const cells = 21;
-  const cell = size / cells;
-  ctx.setFillStyle('#FFFFFF');
-  ctx.fillRect(x, y, size, size);
-
-  const finder = (row: number, col: number) => {
-    ctx.setFillStyle('#0E7A4C');
-    ctx.fillRect(x + col * cell, y + row * cell, cell * 7, cell * 7);
-    ctx.setFillStyle('#FFFFFF');
-    ctx.fillRect(x + (col + 1) * cell, y + (row + 1) * cell, cell * 5, cell * 5);
-    ctx.setFillStyle('#0E7A4C');
-    ctx.fillRect(x + (col + 2) * cell, y + (row + 2) * cell, cell * 3, cell * 3);
-  };
-
-  ctx.setFillStyle('#0E7A4C');
-  for (let row = 0; row < cells; row += 1) {
-    for (let col = 0; col < cells; col += 1) {
-      const inFinder =
-        (row < 7 && col < 7) ||
-        (row < 7 && col >= cells - 7) ||
-        (row >= cells - 7 && col < 7);
-      if (inFinder) continue;
-      if ((row * 7 + col * 13 + seed * 3) % 5 < 2) {
-        ctx.fillRect(x + col * cell, y + row * cell, cell, cell);
-      }
-    }
-  }
-
-  finder(0, 0);
-  finder(0, cells - 7);
-  finder(cells - 7, 0);
-};
-
 const PosterSheet: React.FC<PosterSheetProps> = ({ visible, route, onClose }) => {
   const [saving, setSaving] = useState(false);
   const [posterPath, setPosterPath] = useState('');
-
-  const qrCells = Array.from({ length: 49 }, (_, index) => ({
-    key: index,
-    on: (index * 7 + route.id * 3) % 5 < 2
-  }));
+  const [qrFailed, setQrFailed] = useState(false);
 
   const generatePoster = async (): Promise<string> => {
     const ctx = Taro.createCanvasContext(CANVAS_ID);
@@ -124,11 +81,21 @@ const PosterSheet: React.FC<PosterSheetProps> = ({ visible, route, onClose }) =>
     ctx.setFillStyle('#FFFFFF');
     ctx.fillRect(0, 620, CANVAS_W, 280);
 
-    drawFakeQr(ctx, 402, 654, 176, route.id);
+    // 真实小程序码：后端调微信 wxacode 接口生成；失败时不画码，只留文字引导
+    let qrReady = false;
+    try {
+      const qrRes = await Taro.downloadFile({ url: wxacodeUrl(route.id) });
+      if (qrRes.statusCode === 200) {
+        ctx.drawImage(qrRes.tempFilePath, 402, 654, 176, 176);
+        qrReady = true;
+      }
+    } catch (error) {
+      console.info('[Poster] 小程序码获取失败，海报降级为文字引导', error);
+    }
 
     ctx.setFillStyle('#222222');
     ctx.setFontSize(24);
-    ctx.fillText('长按识别小程序码', 48, 700);
+    ctx.fillText(qrReady ? '长按识别小程序码' : '微信搜索「亮点旅行」', 48, 700);
 
     ctx.setFillStyle('#999999');
     ctx.setFontSize(19);
@@ -233,21 +200,25 @@ const PosterSheet: React.FC<PosterSheetProps> = ({ visible, route, onClose }) =>
           </View>
           <View className={styles.posterFoot}>
             <View className={styles.footText}>
-              <Text className={styles.footTitle}>长按识别小程序码</Text>
+              <Text className={styles.footTitle}>
+                {qrFailed ? '微信搜索「亮点旅行」' : '长按识别小程序码'}
+              </Text>
               <Text className={styles.footDesc}>查看路线详情 · 在线报名</Text>
               <Text className={styles.footBrand}>上海亮点国际旅行社</Text>
             </View>
-            <View className={styles.qr}>
-              {qrCells.map(cell => (
-                <View
-                  key={cell.key}
-                  className={classnames(styles.qrCell, cell.on && styles.qrCellOn)}
-                />
-              ))}
-              <View className={styles.qrCornerTopLeft} />
-              <View className={styles.qrCornerTopRight} />
-              <View className={styles.qrCornerBottomLeft} />
-            </View>
+            {qrFailed ? (
+              <View className={styles.qrFallback}>
+                <Text className={styles.qrFallbackText}>小程序码</Text>
+                <Text className={styles.qrFallbackText}>生成失败</Text>
+              </View>
+            ) : (
+              <Image
+                className={styles.qrImage}
+                src={wxacodeUrl(route.id)}
+                mode="aspectFit"
+                onError={() => setQrFailed(true)}
+              />
+            )}
           </View>
         </View>
 

@@ -159,7 +159,7 @@ const MinePage: React.FC = () => {
       onClick: () =>
         Taro.showModal({
           title: '联系客服',
-          content: '客服热线 400-888-0000（演示环境）',
+          content: '请在微信小程序内点击「客服与帮助」联系在线客服',
           showCancel: false,
           confirmText: '知道了'
         })
@@ -246,13 +246,21 @@ const MinePage: React.FC = () => {
       </View>
 
       <View className={styles.entries}>
-        {entries.map(entry => (
-          <View key={entry.key} className={styles.entry} onClick={entry.onClick}>
-            <Text className={styles.entryIcon}>{entry.icon}</Text>
-            <Text className={styles.entryLabel}>{entry.label}</Text>
-            <Text className={styles.entryArrow}>›</Text>
-          </View>
-        ))}
+        {entries.map(entry =>
+          entry.key === 'service' && process.env.TARO_ENV === 'weapp' ? (
+            <Button key={entry.key} className={styles.entryContact} openType="contact">
+              <Text className={styles.entryIcon}>{entry.icon}</Text>
+              <Text className={styles.entryLabel}>{entry.label}</Text>
+              <Text className={styles.entryArrow}>›</Text>
+            </Button>
+          ) : (
+            <View key={entry.key} className={styles.entry} onClick={entry.onClick}>
+              <Text className={styles.entryIcon}>{entry.icon}</Text>
+              <Text className={styles.entryLabel}>{entry.label}</Text>
+              <Text className={styles.entryArrow}>›</Text>
+            </View>
+          )
+        )}
       </View>
 
       <Text className={styles.footer}>上海亮点国际旅行社 · 让周末值得期待</Text>

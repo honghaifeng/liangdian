@@ -22,6 +22,15 @@ export const parseSessionDate = (date: string) => {
   return target;
 };
 
+/** 团期是否已过期：今年该日期已过且距今不超过半年；超过半年视为下一年度排期 */
+export const isSessionExpired = (date: string): boolean => {
+  const [month, day] = date.split('.').map(Number);
+  if (!month || !day) return false;
+  const now = dayjs();
+  const target = dayjs(`${now.year()}-${pad(month)}-${pad(day)}`).startOf('day');
+  return target.isBefore(now.startOf('day')) && now.diff(target, 'day') <= 183;
+};
+
 export const isThisWeek = (date: dayjs.Dayjs) => {
   const start = dayjs().startOf('week');
   return !date.isBefore(start) && date.isBefore(start.add(7, 'day'));

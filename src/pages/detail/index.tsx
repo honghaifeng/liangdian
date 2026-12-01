@@ -12,7 +12,9 @@ const TABS = ['亮点', '行程', '费用', '须知'];
 
 const DetailPage: React.FC = () => {
   const router = useRouter();
-  const route = getRoute(Number(router.params.id || 0));
+  // 小程序码扫码进入时路线 id 在 scene 参数里
+  const sceneId = router.params.scene ? decodeURIComponent(router.params.scene) : '';
+  const route = getRoute(Number(router.params.id || sceneId || 0));
   const favorites = useAppStore(state => state.favorites);
   const toggleFavorite = useAppStore(state => state.toggleFavorite);
   const [tab, setTab] = useState(0);

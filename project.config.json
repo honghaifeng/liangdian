@@ -1,6 +1,5 @@
 {
   "miniprogramRoot": "dist/",
-  "cloudfunctionRoot": "cloudfunctions/",
   "projectname": "liangdian",
   "description": "liangdian 跨端小程序",
   "appid": "wx1475fdf8a884241d",

@@ -103,7 +103,9 @@ const PayResultPage: React.FC = () => {
         返回首页
       </View>
 
-      <Text className={styles.tip}>演示环境：支付与订阅消息均为模拟，不产生真实扣款</Text>
+      {process.env.TARO_ENV !== 'weapp' && (
+        <Text className={styles.tip}>当前预览环境为模拟支付，不会产生真实扣款</Text>
+      )}
     </View>
   );
 };
