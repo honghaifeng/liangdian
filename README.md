@@ -26,7 +26,7 @@
 ### 管理端
 
 - 订单管理页：`/admin`，Basic Auth，支持状态筛选、出行人/手机号查看、CSV 导出、60 秒自动刷新
-- 支付成功可推送飞书群机器人（配置 `ADMIN_FEISHU_WEBHOOK`）
+- 支付成功可推送飞书群机器人并 @ 提醒（配置 `ADMIN_FEISHU_WEBHOOK` / `ADMIN_FEISHU_AT`）
 
 ## 技术栈
 
@@ -151,6 +151,7 @@ cp .env.example .env         # 填写真实配置
 | `WXPAY_NOTIFY_URL` | 支付回调地址，默认 `https://ld.fronted.love/api/pay/notify` |
 | `ADMIN_USER` / `ADMIN_PASSWORD` | 管理后台 Basic Auth 账号密码 |
 | `ADMIN_FEISHU_WEBHOOK` | 可选，支付成功推送飞书群机器人 |
+| `ADMIN_FEISHU_AT` | 可选，群内 @ 提醒：`all`=@所有人（默认），留空=不 @，`ou_xxx`=@指定人 |
 
 ## 部署
 

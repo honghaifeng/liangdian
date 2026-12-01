@@ -42,6 +42,7 @@ TOKEN_TTL = 30 * 24 * 3600
 ADMIN_USER = os.getenv("ADMIN_USER", "admin")
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "")
 ADMIN_FEISHU_WEBHOOK = os.getenv("ADMIN_FEISHU_WEBHOOK", "")
+ADMIN_FEISHU_AT = os.getenv("ADMIN_FEISHU_AT", "all")
 ORDER_STATUS_CN = {
     "pending": "待付款",
     "paid": "待出行",
@@ -247,6 +248,58 @@ def seed_demo(conn, openid: str) -> None:
 @app.get("/api/health")
 def health() -> dict:
     return {"ok": True, "service": "liangdian-api", "time": now_ms()}
+
+
+_wx_token_cache = {"token": "", "expire_at": 0.0}
+
+
+async def get_wx_access_token() -> str:
+    now = time.time()
+    if _wx_token_cache["token"] and _wx_token_cache["expire_at"] > now + 60:
+        return _wx_token_cache["token"]
+    if not WX_APPID or not WX_SECRET:
+        raise RuntimeError("服务端未配置微信 AppID/Secret")
+    async with httpx.AsyncClient(timeout=10) as client:
+        resp = await client.get(
+            "https://api.weixin.qq.com/cgi-bin/token",
+            params={"grant_type": "client_credential", "appid": WX_APPID, "secret": WX_SECRET},
+        )
+    data = resp.json()
+    if not data.get("access_token"):
+        raise RuntimeError(f"获取 access_token 失败：{data.get('errmsg')}")
+    _wx_token_cache["token"] = data["access_token"]
+    _wx_token_cache["expire_at"] = now + int(data.get("expires_in", 7200))
+    return data["access_token"]
+
+
+@app.get("/api/wxacode/{route_id}")
+async def wxacode(route_id: int) -> Response:
+    """生成路线详情页的真实小程序码，供分享海报使用。"""
+    if route_id not in ROUTES:
+        raise HTTPException(status_code=404, detail="路线不存在")
+    try:
+        token = await get_wx_access_token()
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    async with httpx.AsyncClient(timeout=15) as client:
+        resp = await client.post(
+            "https://api.weixin.qq.com/wxa/getwxacodeunlimit",
+            params={"access_token": token},
+            json={
+                "scene": str(route_id),
+                "page": "pages/detail/index",
+                "check_path": False,
+                "width": 430,
+            },
+        )
+    if "json" in resp.headers.get("Content-Type", ""):
+        data = resp.json()
+        raise HTTPException(status_code=502, detail=f"小程序码生成失败：{data.get('errmsg')}")
+    return Response(
+        content=resp.content,
+        media_type="image/png",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
 
 
 @app.post("/api/auth/login")
@@ -861,7 +914,13 @@ async def notify_admin_paid(order_id: str) -> None:
         return
     travelers = json.loads(row["travelers"])
     first = travelers[0] if travelers else {}
-    text = "\n".join([
+    if ADMIN_FEISHU_AT == "all":
+        mention = '<at user_id="all">所有人</at> '
+    elif ADMIN_FEISHU_AT:
+        mention = f'<at user_id="{ADMIN_FEISHU_AT}"></at> '
+    else:
+        mention = ""
+    text = mention + "\n".join([
         "💰 收到新订单",
         f"订单号：{row['id']}",
         f"路线：{row['route_name']}",
