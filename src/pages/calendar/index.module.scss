@@ -1,0 +1,305 @@
+@use '@/styles/variables.scss' as *;
+
+.page {
+  min-height: 100vh;
+  padding: 24rpx 0 48rpx;
+  background: $color-bg-page;
+}
+
+.banner {
+  margin: 0 $page-padding;
+  padding: 32rpx;
+  border-radius: 24rpx;
+  background: linear-gradient(135deg, #ff8a50 0%, #ff6b35 100%);
+  box-shadow: 0 8rpx 24rpx rgba(255, 107, 53, 0.24);
+}
+
+.bannerTitle {
+  display: block;
+  font-size: 34rpx;
+  font-weight: $font-weight-bold;
+  color: #fff;
+}
+
+.bannerDesc {
+  display: block;
+  margin-top: 8rpx;
+  font-size: 21rpx;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+  margin: 24rpx $page-padding 0;
+}
+
+.chip {
+  padding: 0 24rpx;
+  height: 56rpx;
+  border-radius: 28rpx;
+  font-size: 22rpx;
+  color: $color-text-secondary;
+  background: $color-bg-card;
+  border: 1rpx solid $color-border;
+  @include flex-center;
+  transition: all $transition-fast;
+
+  &:active {
+    opacity: 0.85;
+  }
+}
+
+.chipOn {
+  font-weight: $font-weight-semibold;
+  color: #fff;
+  background: $color-primary;
+  border-color: $color-primary;
+}
+
+.calendar {
+  margin: 20rpx $page-padding 0;
+  padding: 24rpx 20rpx 16rpx;
+  background: $color-bg-card;
+  border-radius: 24rpx;
+  box-shadow: $shadow-card;
+}
+
+.monthBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8rpx 16rpx;
+}
+
+.monthArrow {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 50%;
+  font-size: 40rpx;
+  line-height: 1;
+  color: $color-text-secondary;
+  background: $color-bg-muted;
+  @include flex-center;
+}
+
+.monthArrowOff {
+  color: $color-text-disabled;
+  background: transparent;
+}
+
+.monthLabel {
+  font-size: 30rpx;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.weekRow {
+  display: flex;
+  padding-bottom: 8rpx;
+}
+
+.weekLabel {
+  width: 14.2857%;
+  text-align: center;
+  font-size: 20rpx;
+  color: $color-text-tertiary;
+}
+
+.grid {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.dayCell {
+  width: 14.2857%;
+  height: 96rpx;
+  @include flex-center;
+}
+
+.dayCellOff {
+  opacity: 0.32;
+}
+
+.dayNumWrap {
+  position: relative;
+  width: 68rpx;
+  height: 68rpx;
+  border-radius: 50%;
+  @include flex-center;
+  transition: all $transition-fast;
+
+  &:active {
+    transform: scale(0.94);
+  }
+}
+
+.dayNumWrapHas {
+  background: $color-primary-soft;
+}
+
+.dayNumWrapOn {
+  background: $color-primary;
+  box-shadow: 0 4rpx 12rpx rgba(26, 173, 110, 0.35);
+}
+
+.dayNum {
+  font-size: 25rpx;
+  color: $color-text-secondary;
+}
+
+.dayNumOn {
+  font-weight: $font-weight-bold;
+  color: #fff;
+}
+
+.dot {
+  position: absolute;
+  bottom: 8rpx;
+  width: 8rpx;
+  height: 8rpx;
+  border-radius: 50%;
+  background: $color-primary;
+}
+
+.dotOn {
+  background: #fff;
+}
+
+.legend {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  padding-top: 12rpx;
+  border-top: 1rpx solid $color-divider;
+}
+
+.legendDot {
+  width: 10rpx;
+  height: 10rpx;
+  border-radius: 50%;
+  background: $color-primary;
+}
+
+.legendText {
+  font-size: 20rpx;
+  color: $color-text-tertiary;
+}
+
+.dayPanel {
+  margin: 24rpx $page-padding 0;
+  padding: 24rpx;
+  background: $color-bg-card;
+  border-radius: 24rpx;
+  box-shadow: $shadow-card;
+}
+
+.dayHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 16rpx;
+}
+
+.dayTitle {
+  font-size: 29rpx;
+  font-weight: $font-weight-bold;
+  color: $color-text-primary;
+}
+
+.dayCount {
+  font-size: 21rpx;
+  color: $color-text-tertiary;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+.item {
+  display: flex;
+  gap: 18rpx;
+  padding: 16rpx;
+  border-radius: 20rpx;
+  background: $color-bg-page;
+  transition: all $transition-fast;
+
+  &:active {
+    opacity: 0.9;
+    transform: scale(0.99);
+  }
+}
+
+.itemImage {
+  width: 150rpx;
+  height: 118rpx;
+  border-radius: 14rpx;
+  background: #dbe7df;
+  flex-shrink: 0;
+}
+
+.itemBody {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.itemName {
+  font-size: 26rpx;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+  @include text-ellipsis;
+}
+
+.itemMeta {
+  display: block;
+  margin-top: 6rpx;
+  font-size: 21rpx;
+  color: $color-text-tertiary;
+  @include text-ellipsis;
+}
+
+.itemFoot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: auto;
+}
+
+.itemPrice {
+  font-size: 27rpx;
+  font-weight: $font-weight-bold;
+  color: $color-price;
+}
+
+.itemRest {
+  font-size: 20rpx;
+  color: $color-primary;
+}
+
+.itemRestFull {
+  color: $color-text-disabled;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 56rpx 24rpx 40rpx;
+}
+
+.emptyIcon {
+  font-size: 56rpx;
+  line-height: 1;
+}
+
+.emptyText {
+  margin-top: 12rpx;
+  font-size: 22rpx;
+  color: $color-text-tertiary;
+}

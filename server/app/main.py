@@ -1,0 +1,881 @@
+import base64
+import csv
+import hashlib
+import hmac
+import html
+import io
+import json
+import logging
+import os
+import random
+import time
+import uuid
+from pathlib import Path
+from typing import Literal
+
+import httpx
+import jwt
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse
+from pydantic import BaseModel, Field
+
+from . import wxpay
+from .db import get_conn, init_db
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+ROUTES = {item["id"]: item for item in json.loads((BASE_DIR / "data" / "routes.json").read_text("utf-8"))}
+
+WX_APPID = os.getenv("WX_APPID", "")
+WX_SECRET = os.getenv("WX_SECRET", "")
+JWT_SECRET = os.getenv("JWT_SECRET", "liangdian-dev-secret")
+ALLOW_DEV_LOGIN = os.getenv("ALLOW_DEV_LOGIN", "1") == "1"
+OSS_BUCKET = os.getenv("OSS_BUCKET", "")
+OSS_REGION = os.getenv("OSS_REGION", "cn-hangzhou")
+OSS_KEY_ID = os.getenv("OSS_KEY_ID", "")
+OSS_KEY_SECRET = os.getenv("OSS_KEY_SECRET", "")
+OSS_PUBLIC_BASE = os.getenv("OSS_PUBLIC_BASE", "").rstrip("/")
+UPLOAD_MAX_SIZE = int(os.getenv("UPLOAD_MAX_SIZE", str(100 * 1024 * 1024)))
+UPLOAD_EXTS = {"jpg", "jpeg", "png", "webp", "gif", "mp4", "mov", "m4v"}
+PAY_WINDOW = 30 * 60 * 1000
+TOKEN_TTL = 30 * 24 * 3600
+ADMIN_USER = os.getenv("ADMIN_USER", "admin")
+ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "")
+ADMIN_FEISHU_WEBHOOK = os.getenv("ADMIN_FEISHU_WEBHOOK", "")
+ORDER_STATUS_CN = {
+    "pending": "待付款",
+    "paid": "待出行",
+    "completed": "已完成",
+    "cancelled": "已关闭",
+    "refunded": "已退款",
+}
+
+app = FastAPI(title="liangdian-api", version="1.0.0")
+logger = logging.getLogger("liangdian")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.on_event("startup")
+def on_startup() -> None:
+    init_db()
+
+
+class LoginIn(BaseModel):
+    code: str | None = None
+    nickname: str | None = None
+    phone: str | None = None
+
+
+class TravelerIn(BaseModel):
+    name: str = Field(min_length=1, max_length=30)
+    phone: str = Field(min_length=1, max_length=20)
+    idCard: str = ""
+    type: Literal["adult", "child"] = "adult"
+
+
+class OrderIn(BaseModel):
+    routeId: int
+    sessionIndex: int
+    adults: int = Field(ge=0, le=20)
+    children: int = Field(ge=0, le=20)
+    travelers: list[TravelerIn]
+    coupon: bool = False
+
+
+class InvoiceIn(BaseModel):
+    orderId: str
+    titleType: Literal["personal", "company"]
+    title: str = Field(min_length=1, max_length=60)
+    taxNo: str | None = None
+
+
+class UploadPolicyIn(BaseModel):
+    ext: str = Field(min_length=1, max_length=10)
+
+
+class ProfileIn(BaseModel):
+    nickname: str | None = Field(default=None, max_length=30)
+    avatar: str | None = Field(default=None, max_length=500)
+
+
+def now_ms() -> int:
+    return int(time.time() * 1000)
+
+
+def issue_token(openid: str) -> str:
+    return jwt.encode({"sub": openid, "exp": int(time.time()) + TOKEN_TTL}, JWT_SECRET, algorithm="HS256")
+
+
+def user_payload(row) -> dict:
+    return {
+        "loggedIn": True,
+        "nickname": row["nickname"],
+        "phone": row["phone"],
+        "avatar": row["avatar"],
+    }
+
+
+def current_openid(authorization: str | None = Header(default=None)) -> str:
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="未登录")
+    try:
+        payload = jwt.decode(authorization[7:], JWT_SECRET, algorithms=["HS256"])
+    except jwt.PyJWTError:
+        raise HTTPException(status_code=401, detail="登录已失效")
+    openid = payload.get("sub")
+    if not openid:
+        raise HTTPException(status_code=401, detail="登录已失效")
+    if openid.startswith("dev_") and not ALLOW_DEV_LOGIN:
+        raise HTTPException(status_code=401, detail="演示登录已关闭，请使用微信登录")
+    return openid
+
+
+def gen_id(prefix: str) -> str:
+    return f"{prefix}{int(time.time() * 1000)}{random.randint(10, 99)}"
+
+
+def order_dict(row) -> dict:
+    return {
+        "id": row["id"],
+        "routeId": row["route_id"],
+        "routeName": row["route_name"],
+        "routeImage": row["route_image"],
+        "level": row["level"],
+        "sessionIndex": row["session_index"],
+        "sessionDate": row["session_date"],
+        "sessionWeek": row["session_week"],
+        "adults": row["adults"],
+        "children": row["children"],
+        "adultPrice": row["adult_price"],
+        "childPrice": row["child_price"],
+        "travelers": json.loads(row["travelers"]),
+        "couponAmount": row["coupon_amount"],
+        "total": row["total"],
+        "status": row["status"],
+        "createdAt": row["created_at"],
+        "expireAt": row["expire_at"],
+        "paidAt": row["paid_at"],
+        "refundedAt": row["refunded_at"],
+        "noticeEnabled": bool(row["notice_enabled"]),
+    }
+
+
+def traveler_dict(row) -> dict:
+    return {
+        "id": row["id"],
+        "name": row["name"],
+        "phone": row["phone"],
+        "idCard": row["id_card"],
+        "type": row["type"],
+    }
+
+
+def expire_pending(conn, openid: str) -> None:
+    conn.execute(
+        "UPDATE orders SET status='cancelled' WHERE openid=? AND status='pending' AND expire_at<=?",
+        (openid, now_ms()),
+    )
+
+
+def coupon_available(conn, openid: str, exclude_id: str | None = None) -> bool:
+    sql = "SELECT COUNT(*) AS c FROM orders WHERE openid=? AND coupon_amount>0 AND status!='cancelled'"
+    args: list = [openid]
+    if exclude_id:
+        sql += " AND id!=?"
+        args.append(exclude_id)
+    return conn.execute(sql, args).fetchone()["c"] == 0
+
+
+def seed_demo(conn, openid: str) -> None:
+    """开发登录首次使用时写入演示数据，真实微信登录不受影响。"""
+    if conn.execute("SELECT COUNT(*) AS c FROM orders WHERE openid=?", (openid,)).fetchone()["c"]:
+        return
+    now = now_ms()
+    huihang, moganshan, wugong, anji = ROUTES[1], ROUTES[2], ROUTES[3], ROUTES[5]
+    rows = [
+        ("paid", huihang, 0, 2, 0, 1398, now - 3 * 86400000, now - 3 * 86400000 + 300000, None, True),
+        ("pending", moganshan, 0, 2, 0, 2598, now - 8 * 60000, now + 22 * 60000, None, False),
+        ("completed", wugong, 0, 1, 0, 1299, now - 38 * 86400000, now - 38 * 86400000 + 180000, None, True),
+        ("refunded", anji, 0, 2, 1, 2397, now - 20 * 86400000, now - 20 * 86400000 + 120000, now - 10 * 86400000, False),
+    ]
+    travelers = [
+        {"name": "张亮点", "phone": "13800000000", "type": "adult"},
+        {"name": "李稻草", "phone": "13911111111", "type": "adult"},
+        {"name": "张小亮", "phone": "13722222222", "type": "child"},
+    ]
+    order_ids: list[str] = []
+    for i, (status, route, idx, adults, children, total, created, expire, refunded, notice) in enumerate(rows):
+        session = route["sessions"][idx]
+        oid = f"LD2026{now % 100000}{100 + i}"
+        order_ids.append(oid)
+        conn.execute(
+            """INSERT INTO orders (id,openid,route_id,route_name,route_image,level,session_index,session_date,
+            session_week,adults,children,adult_price,child_price,travelers,coupon_amount,total,status,
+            created_at,expire_at,paid_at,refunded_at,notice_enabled)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (
+                oid, openid, route["id"], route["name"], route["image"], route["level"], idx, session["date"],
+                session["week"], adults, children, route["price"], route["childPrice"], json.dumps(travelers[: adults + children], ensure_ascii=False),
+                0, total, status, created, expire,
+                None if status in ("pending", "cancelled") else created + 200000, refunded, int(notice),
+            ),
+        )
+    contacts = [
+        ("张亮点", "13800000000", "330106199001011234", "adult"),
+        ("李稻草", "13911111111", "330106199205062345", "adult"),
+        ("王小满", "13633333333", "330106199408083456", "adult"),
+        ("张小亮", "13722222222", "330106201806064567", "child"),
+        ("刘一诺", "13544444444", "330106201909095678", "child"),
+    ]
+    for name, phone, id_card, ctype in contacts:
+        conn.execute(
+            "INSERT INTO travelers (id,openid,name,phone,id_card,type,created_at) VALUES (?,?,?,?,?,?,?)",
+            (gen_id("C"), openid, name, phone, id_card, ctype, now),
+        )
+    conn.execute("INSERT OR IGNORE INTO contracts (openid,order_id,signed_at) VALUES (?,?,?)", (openid, order_ids[2], now))
+    conn.execute(
+        "INSERT OR IGNORE INTO invoices (order_id,openid,title_type,title,tax_no,amount,status,created_at) VALUES (?,?,?,?,?,?,?,?)",
+        (order_ids[2], openid, "personal", "张亮点", None, 1299, "done", now - 30 * 86400000),
+    )
+
+
+@app.get("/api/health")
+def health() -> dict:
+    return {"ok": True, "service": "liangdian-api", "time": now_ms()}
+
+
+@app.post("/api/auth/login")
+async def login(body: LoginIn) -> dict:
+    is_wechat = bool(body.code and not body.code.startswith("mock:"))
+    nickname = (body.nickname or "").strip()
+    phone = (body.phone or "").strip()
+
+    if is_wechat:
+        if not WX_APPID or not WX_SECRET:
+            raise HTTPException(status_code=500, detail="服务端未配置微信 AppID/Secret")
+        async with httpx.AsyncClient(timeout=8) as client:
+            resp = await client.get(
+                "https://api.weixin.qq.com/sns/jscode2session",
+                params={"appid": WX_APPID, "secret": WX_SECRET, "js_code": body.code, "grant_type": "authorization_code"},
+            )
+        data = resp.json()
+        if data.get("errcode"):
+            raise HTTPException(status_code=400, detail=f"微信登录失败：{data.get('errmsg')}")
+        openid = data["openid"]
+    else:
+        if not ALLOW_DEV_LOGIN:
+            raise HTTPException(status_code=403, detail="当前环境仅支持微信登录")
+        seed_key = phone or nickname or "guest"
+        openid = "dev_" + hashlib.sha1(seed_key.encode()).hexdigest()[:16]
+
+    now = now_ms()
+    with get_conn() as conn:
+        row = conn.execute("SELECT * FROM users WHERE openid=?", (openid,)).fetchone()
+        if row is None:
+            profile_name = "微信用户" if is_wechat else (nickname or "体验用户")
+            conn.execute(
+                "INSERT INTO users (openid,nickname,phone,avatar,created_at) VALUES (?,?,?,?,?)",
+                (openid, profile_name, "" if is_wechat else phone, "", now),
+            )
+            if openid.startswith("dev_"):
+                seed_demo(conn, openid)
+        elif not is_wechat:
+            # 演示登录允许主动覆盖资料；微信登录的资料由 /api/me 修改
+            conn.execute(
+                "UPDATE users SET nickname=?, phone=? WHERE openid=?",
+                (nickname or row["nickname"], phone or row["phone"], openid),
+            )
+        user = conn.execute("SELECT * FROM users WHERE openid=?", (openid,)).fetchone()
+
+    return {"token": issue_token(openid), "user": user_payload(user)}
+
+
+@app.get("/api/me")
+def me(openid: str = Depends(current_openid)) -> dict:
+    with get_conn() as conn:
+        row = conn.execute("SELECT * FROM users WHERE openid=?", (openid,)).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="用户不存在")
+    return user_payload(row)
+
+
+@app.put("/api/me")
+def update_me(body: ProfileIn, openid: str = Depends(current_openid)) -> dict:
+    nickname = (body.nickname or "").strip()
+    avatar = (body.avatar or "").strip()
+    if body.nickname is not None and not nickname:
+        raise HTTPException(status_code=400, detail="昵称不能为空")
+    if avatar and not avatar.startswith("https://"):
+        raise HTTPException(status_code=400, detail="头像地址不合法")
+    with get_conn() as conn:
+        row = conn.execute("SELECT * FROM users WHERE openid=?", (openid,)).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="用户不存在")
+        conn.execute(
+            "UPDATE users SET nickname=?, avatar=? WHERE openid=?",
+            (nickname or row["nickname"], avatar or row["avatar"], openid),
+        )
+        row = conn.execute("SELECT * FROM users WHERE openid=?", (openid,)).fetchone()
+    return user_payload(row)
+
+
+@app.get("/api/routes")
+def list_routes() -> list[dict]:
+    return list(ROUTES.values())
+
+
+@app.get("/api/favorites")
+def list_favorites(openid: str = Depends(current_openid)) -> dict:
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT route_id FROM favorites WHERE openid=? ORDER BY created_at DESC", (openid,)
+        ).fetchall()
+    return {"routeIds": [row["route_id"] for row in rows]}
+
+
+@app.post("/api/favorites/toggle/{route_id}")
+def toggle_favorite(route_id: int, openid: str = Depends(current_openid)) -> dict:
+    if route_id not in ROUTES:
+        raise HTTPException(status_code=404, detail="路线不存在")
+    with get_conn() as conn:
+        exists = conn.execute(
+            "SELECT 1 FROM favorites WHERE openid=? AND route_id=?", (openid, route_id)
+        ).fetchone()
+        if exists:
+            conn.execute("DELETE FROM favorites WHERE openid=? AND route_id=?", (openid, route_id))
+            favorited = False
+        else:
+            conn.execute(
+                "INSERT INTO favorites (openid,route_id,created_at) VALUES (?,?,?)",
+                (openid, route_id, now_ms()),
+            )
+            favorited = True
+        rows = conn.execute(
+            "SELECT route_id FROM favorites WHERE openid=? ORDER BY created_at DESC", (openid,)
+        ).fetchall()
+    return {"favorited": favorited, "routeIds": [row["route_id"] for row in rows]}
+
+
+@app.get("/api/travelers")
+def list_travelers(openid: str = Depends(current_openid)) -> list[dict]:
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT * FROM travelers WHERE openid=? ORDER BY created_at DESC", (openid,)
+        ).fetchall()
+    return [traveler_dict(row) for row in rows]
+
+
+@app.post("/api/travelers")
+def add_traveler(body: TravelerIn, openid: str = Depends(current_openid)) -> dict:
+    tid = gen_id("C")
+    with get_conn() as conn:
+        conn.execute(
+            "INSERT INTO travelers (id,openid,name,phone,id_card,type,created_at) VALUES (?,?,?,?,?,?,?)",
+            (tid, openid, body.name.strip(), body.phone.strip(), body.idCard.strip(), body.type, now_ms()),
+        )
+        row = conn.execute("SELECT * FROM travelers WHERE id=?", (tid,)).fetchone()
+    return traveler_dict(row)
+
+
+@app.put("/api/travelers/{tid}")
+def update_traveler(tid: str, body: TravelerIn, openid: str = Depends(current_openid)) -> dict:
+    with get_conn() as conn:
+        result = conn.execute(
+            "UPDATE travelers SET name=?, phone=?, id_card=?, type=? WHERE id=? AND openid=?",
+            (body.name.strip(), body.phone.strip(), body.idCard.strip(), body.type, tid, openid),
+        )
+        if result.rowcount == 0:
+            raise HTTPException(status_code=404, detail="出行人不存在")
+        row = conn.execute("SELECT * FROM travelers WHERE id=?", (tid,)).fetchone()
+    return traveler_dict(row)
+
+
+@app.delete("/api/travelers/{tid}")
+def remove_traveler(tid: str, openid: str = Depends(current_openid)) -> dict:
+    with get_conn() as conn:
+        result = conn.execute("DELETE FROM travelers WHERE id=? AND openid=?", (tid, openid))
+    if result.rowcount == 0:
+        raise HTTPException(status_code=404, detail="出行人不存在")
+    return {"ok": True}
+
+
+@app.get("/api/orders")
+def list_orders(
+    status: str | None = None,
+    openid: str = Depends(current_openid),
+) -> list[dict]:
+    with get_conn() as conn:
+        expire_pending(conn, openid)
+        sql = "SELECT * FROM orders WHERE openid=?"
+        args: list = [openid]
+        if status:
+            items = [s for s in status.split(",") if s]
+            if items:
+                sql += f" AND status IN ({','.join('?' * len(items))})"
+                args.extend(items)
+        sql += " ORDER BY created_at DESC"
+        rows = conn.execute(sql, args).fetchall()
+    return [order_dict(row) for row in rows]
+
+
+@app.post("/api/orders")
+def create_order(body: OrderIn, openid: str = Depends(current_openid)) -> dict:
+    route = ROUTES.get(body.routeId)
+    if not route:
+        raise HTTPException(status_code=404, detail="路线不存在")
+    if body.adults + body.children <= 0:
+        raise HTTPException(status_code=400, detail="请至少选择 1 位出行人")
+    if len(body.travelers) != body.adults + body.children:
+        raise HTTPException(status_code=400, detail="出行人数量与人数不一致")
+    if not (0 <= body.sessionIndex < len(route["sessions"])):
+        raise HTTPException(status_code=400, detail="团期不存在")
+    session = route["sessions"][body.sessionIndex]
+    if session["left"] < body.adults + body.children:
+        raise HTTPException(status_code=400, detail="该团期余位不足")
+
+    now = now_ms()
+    with get_conn() as conn:
+        expire_pending(conn, openid)
+        existing = conn.execute(
+            "SELECT * FROM orders WHERE openid=? AND status='pending' AND route_id=? AND session_index=?",
+            (openid, body.routeId, body.sessionIndex),
+        ).fetchone()
+        subtotal = route["price"] * body.adults + route["childPrice"] * body.children
+        coupon_amount = (
+            30
+            if body.coupon and subtotal > 30 and coupon_available(conn, openid, existing["id"] if existing else None)
+            else 0
+        )
+        total = max(0, subtotal - coupon_amount)
+        travelers_json = json.dumps(
+            [t.model_dump() for t in body.travelers], ensure_ascii=False
+        )
+
+        if existing:
+            conn.execute(
+                """UPDATE orders SET adults=?, children=?, travelers=?, coupon_amount=?, total=?,
+                expire_at=? WHERE id=?""",
+                (body.adults, body.children, travelers_json, coupon_amount, total, now + PAY_WINDOW, existing["id"]),
+            )
+            oid = existing["id"]
+        else:
+            oid = f"LD{time.strftime('%Y%m%d')}{random.randint(100, 999)}"
+            while conn.execute("SELECT 1 FROM orders WHERE id=?", (oid,)).fetchone():
+                oid = f"LD{time.strftime('%Y%m%d')}{random.randint(100, 999)}"
+            conn.execute(
+                """INSERT INTO orders (id,openid,route_id,route_name,route_image,level,session_index,session_date,
+                session_week,adults,children,adult_price,child_price,travelers,coupon_amount,total,status,
+                created_at,expire_at,paid_at,refunded_at,notice_enabled)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                (
+                    oid, openid, route["id"], route["name"], route["image"], route["level"], body.sessionIndex,
+                    session["date"], session["week"], body.adults, body.children, route["price"],
+                    route["childPrice"], travelers_json, coupon_amount, total, "pending", now, now + PAY_WINDOW,
+                    None, None, 0,
+                ),
+            )
+        row = conn.execute("SELECT * FROM orders WHERE id=?", (oid,)).fetchone()
+    return order_dict(row)
+
+
+def _get_order(conn, openid: str, order_id: str):
+    row = conn.execute("SELECT * FROM orders WHERE id=? AND openid=?", (order_id, openid)).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="订单不存在")
+    return row
+
+
+@app.post("/api/orders/{order_id}/pay")
+def pay_order(order_id: str, openid: str = Depends(current_openid)) -> dict:
+    if wxpay.enabled():
+        raise HTTPException(status_code=409, detail="请使用微信支付")
+    with get_conn() as conn:
+        expire_pending(conn, openid)
+        row = _get_order(conn, openid, order_id)
+        if row["status"] != "pending":
+            raise HTTPException(status_code=409, detail="订单状态不可支付")
+        conn.execute("UPDATE orders SET status='paid', paid_at=? WHERE id=?", (now_ms(), order_id))
+        row = _get_order(conn, openid, order_id)
+    return order_dict(row)
+
+
+@app.post("/api/orders/{order_id}/prepay")
+async def prepay_order(order_id: str, openid: str = Depends(current_openid)) -> dict:
+    if not wxpay.enabled():
+        raise HTTPException(status_code=503, detail="微信支付尚未配置")
+    with get_conn() as conn:
+        expire_pending(conn, openid)
+        row = _get_order(conn, openid, order_id)
+        if row["status"] != "pending":
+            raise HTTPException(status_code=409, detail="订单状态不可支付")
+    try:
+        prepay_id = await wxpay.create_jsapi(
+            openid, order_id, row["total"] * 100, row["route_name"]
+        )
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    return {"order": order_dict(row), "payParams": wxpay.build_pay_params(prepay_id)}
+
+
+@app.post("/api/orders/{order_id}/confirm")
+async def confirm_order(order_id: str, openid: str = Depends(current_openid)) -> dict:
+    if not wxpay.enabled():
+        raise HTTPException(status_code=503, detail="微信支付尚未配置")
+    with get_conn() as conn:
+        row = _get_order(conn, openid, order_id)
+        if row["status"] == "paid":
+            return order_dict(row)
+        if row["status"] != "pending":
+            raise HTTPException(status_code=409, detail="订单状态不可支付")
+    try:
+        data = await wxpay.query(order_id)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    if data.get("trade_state") != "SUCCESS":
+        raise HTTPException(status_code=409, detail="支付尚未完成")
+    with get_conn() as conn:
+        cur = conn.execute(
+            "UPDATE orders SET status='paid', paid_at=? WHERE id=? AND status='pending'",
+            (now_ms(), order_id),
+        )
+        changed = cur.rowcount
+        row = _get_order(conn, openid, order_id)
+    if changed:
+        await notify_admin_paid(order_id)
+    return order_dict(row)
+
+
+@app.post("/api/pay/notify")
+async def wxpay_notify(request: Request) -> Response:
+    body = (await request.body()).decode("utf-8")
+    try:
+        wxpay.verify_notify(dict(request.headers), body)
+        payload = json.loads(body)
+        data = wxpay.decrypt_resource(payload.get("resource", {}))
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("微信支付回调校验失败：%s", exc)
+        return Response(
+            content=json.dumps({"code": "FAIL", "message": "签名校验失败"}, ensure_ascii=False),
+            status_code=401,
+            media_type="application/json",
+        )
+
+    if data.get("trade_state") == "SUCCESS":
+        order_id = data.get("out_trade_no", "")
+        amount = (data.get("amount") or {}).get("total")
+        changed = 0
+        with get_conn() as conn:
+            row = conn.execute("SELECT * FROM orders WHERE id=?", (order_id,)).fetchone()
+            if row and amount and row["total"] * 100 == amount:
+                cur = conn.execute(
+                    "UPDATE orders SET status='paid', paid_at=? WHERE id=? AND status='pending'",
+                    (now_ms(), order_id),
+                )
+                changed = cur.rowcount
+        if changed:
+            await notify_admin_paid(order_id)
+    return Response(
+        content=json.dumps({"code": "SUCCESS", "message": "成功"}, ensure_ascii=False),
+        media_type="application/json",
+    )
+
+
+@app.post("/api/orders/{order_id}/cancel")
+def cancel_order(order_id: str, openid: str = Depends(current_openid)) -> dict:
+    with get_conn() as conn:
+        row = _get_order(conn, openid, order_id)
+        if row["status"] != "pending":
+            raise HTTPException(status_code=409, detail="订单状态不可取消")
+        conn.execute("UPDATE orders SET status='cancelled' WHERE id=?", (order_id,))
+        row = _get_order(conn, openid, order_id)
+    return order_dict(row)
+
+
+@app.post("/api/orders/{order_id}/refund")
+async def refund_order(order_id: str, openid: str = Depends(current_openid)) -> dict:
+    with get_conn() as conn:
+        row = _get_order(conn, openid, order_id)
+        if row["status"] != "paid":
+            raise HTTPException(status_code=409, detail="订单状态不可退款")
+    if wxpay.enabled():
+        try:
+            await wxpay.refund(order_id, row["total"] * 100, row["total"] * 100, "用户申请退款")
+        except RuntimeError as exc:
+            raise HTTPException(status_code=502, detail=f"退款失败：{exc}") from exc
+    with get_conn() as conn:
+        conn.execute("UPDATE orders SET status='refunded', refunded_at=? WHERE id=?", (now_ms(), order_id))
+        row = _get_order(conn, openid, order_id)
+    return order_dict(row)
+
+
+@app.post("/api/orders/{order_id}/notice")
+def enable_notice(order_id: str, openid: str = Depends(current_openid)) -> dict:
+    with get_conn() as conn:
+        _get_order(conn, openid, order_id)
+        conn.execute("UPDATE orders SET notice_enabled=1 WHERE id=?", (order_id,))
+        row = _get_order(conn, openid, order_id)
+    return order_dict(row)
+
+
+@app.get("/api/coupons")
+def coupons(openid: str = Depends(current_openid)) -> dict:
+    with get_conn() as conn:
+        expire_pending(conn, openid)
+        available = coupon_available(conn, openid)
+    return {"newUserAvailable": available, "amount": 30 if available else 0}
+
+
+@app.get("/api/contracts")
+def list_contracts(openid: str = Depends(current_openid)) -> dict:
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT order_id FROM contracts WHERE openid=? ORDER BY signed_at DESC", (openid,)
+        ).fetchall()
+    return {"orderIds": [row["order_id"] for row in rows]}
+
+
+@app.post("/api/contracts/{order_id}")
+def sign_contract(order_id: str, openid: str = Depends(current_openid)) -> dict:
+    with get_conn() as conn:
+        row = _get_order(conn, openid, order_id)
+        if row["status"] not in ("paid", "completed"):
+            raise HTTPException(status_code=409, detail="该订单暂不可签署合同")
+        conn.execute(
+            "INSERT OR IGNORE INTO contracts (openid,order_id,signed_at) VALUES (?,?,?)",
+            (openid, order_id, now_ms()),
+        )
+    return {"ok": True}
+
+
+@app.get("/api/invoices")
+def list_invoices(openid: str = Depends(current_openid)) -> list[dict]:
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT * FROM invoices WHERE openid=? ORDER BY created_at DESC", (openid,)
+        ).fetchall()
+    return [
+        {
+            "orderId": row["order_id"],
+            "titleType": row["title_type"],
+            "title": row["title"],
+            "taxNo": row["tax_no"],
+            "amount": row["amount"],
+            "status": row["status"],
+            "createdAt": row["created_at"],
+        }
+        for row in rows
+    ]
+
+
+@app.post("/api/invoices")
+def apply_invoice(body: InvoiceIn, openid: str = Depends(current_openid)) -> dict:
+    with get_conn() as conn:
+        order = _get_order(conn, openid, body.orderId)
+        existing = conn.execute("SELECT * FROM invoices WHERE order_id=?", (body.orderId,)).fetchone()
+        if existing:
+            return {"ok": True, "status": existing["status"]}
+        if order["status"] not in ("paid", "completed"):
+            raise HTTPException(status_code=409, detail="该订单暂不可开票")
+        conn.execute(
+            """INSERT INTO invoices (order_id,openid,title_type,title,tax_no,amount,status,created_at)
+            VALUES (?,?,?,?,?,?,?,?)""",
+            (body.orderId, openid, body.titleType, body.title.strip(), body.taxNo, order["total"], "processing", now_ms()),
+        )
+    return {"ok": True, "status": "processing"}
+
+
+@app.post("/api/upload/policy")
+def upload_policy(body: UploadPolicyIn, openid: str = Depends(current_openid)) -> dict:
+    ext = body.ext.lower().lstrip(".")
+    if ext not in UPLOAD_EXTS:
+        raise HTTPException(status_code=400, detail="不支持的文件类型")
+    if not (OSS_BUCKET and OSS_KEY_ID and OSS_KEY_SECRET):
+        raise HTTPException(status_code=500, detail="服务端未配置 OSS 上传")
+
+    expire = int(time.time()) + 600
+    key = f"uploads/{openid}/{time.strftime('%Y%m%d')}/{uuid.uuid4().hex}.{ext}"
+    policy_doc = {
+        "expiration": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(expire)),
+        "conditions": [
+            ["content-length-range", 0, UPLOAD_MAX_SIZE],
+            ["starts-with", "$key", "uploads/"],
+        ],
+    }
+    policy = base64.b64encode(
+        json.dumps(policy_doc, separators=(",", ":")).encode()
+    ).decode()
+    signature = base64.b64encode(
+        hmac.new(OSS_KEY_SECRET.encode(), policy.encode(), hashlib.sha1).digest()
+    ).decode()
+    host = OSS_PUBLIC_BASE or f"https://{OSS_BUCKET}.oss-{OSS_REGION}.aliyuncs.com"
+    return {
+        "host": host,
+        "key": key,
+        "policy": policy,
+        "signature": signature,
+        "accessId": OSS_KEY_ID,
+        "expire": expire,
+        "maxSize": UPLOAD_MAX_SIZE,
+    }
+
+
+def require_admin(authorization: str | None = Header(default=None)) -> None:
+    if not ADMIN_PASSWORD:
+        raise HTTPException(status_code=503, detail="管理后台未启用")
+    expected = "Basic " + base64.b64encode(f"{ADMIN_USER}:{ADMIN_PASSWORD}".encode()).decode()
+    if not authorization or not hmac.compare_digest(authorization, expected):
+        raise HTTPException(
+            status_code=401,
+            detail="需要管理员登录",
+            headers={"WWW-Authenticate": 'Basic realm="liangdian-admin"'},
+        )
+
+
+def _fmt_time(ms) -> str:
+    return time.strftime("%Y-%m-%d %H:%M", time.localtime(ms / 1000)) if ms else "-"
+
+
+def _admin_rows(status: str) -> list:
+    with get_conn() as conn:
+        sql = (
+            "SELECT o.*, u.nickname AS user_nickname FROM orders o "
+            "LEFT JOIN users u ON u.openid=o.openid"
+        )
+        if status in ORDER_STATUS_CN:
+            rows = conn.execute(sql + " WHERE o.status=? ORDER BY o.created_at DESC LIMIT 500", (status,)).fetchall()
+        else:
+            rows = conn.execute(sql + " ORDER BY o.created_at DESC LIMIT 500").fetchall()
+    return rows
+
+
+@app.get("/admin", response_class=HTMLResponse)
+def admin_page(status: str = "", _: None = Depends(require_admin)) -> HTMLResponse:
+    rows = _admin_rows(status)
+    tabs = [("", "全部")] + list(ORDER_STATUS_CN.items())
+    tab_html = "".join(
+        '<a class="tab{cls}" href="/admin{qs}">{label}</a>'.format(
+            cls=" active" if status == key else "",
+            qs=f"?status={key}" if key else "",
+            label=label,
+        )
+        for key, label in tabs
+    )
+    body_rows = []
+    for row in rows:
+        travelers = json.loads(row["travelers"])
+        first = travelers[0] if travelers else {}
+        body_rows.append(
+            "<tr class=\"{cls}\"><td>{oid}</td><td>{status}</td><td>{route}</td>"
+            "<td>{session}</td><td>{people}</td><td>¥{total}</td>"
+            "<td>{name}<br>{phone}</td><td>{created}</td><td>{paid}</td></tr>".format(
+                cls="paid" if row["status"] in ("paid", "completed") else "",
+                oid=html.escape(row["id"]),
+                status=ORDER_STATUS_CN.get(row["status"], row["status"]),
+                route=html.escape(row["route_name"]),
+                session=html.escape(f'{row["session_date"]} {row["session_week"]}'),
+                people=row["adults"] + row["children"],
+                total=row["total"],
+                name=html.escape(first.get("name", "")),
+                phone=html.escape(first.get("phone", "")),
+                created=_fmt_time(row["created_at"]),
+                paid=_fmt_time(row["paid_at"]),
+            )
+        )
+    table = (
+        "<table><thead><tr><th>订单号</th><th>状态</th><th>路线</th><th>团期</th><th>人数</th>"
+        "<th>金额</th><th>出行人</th><th>下单时间</th><th>支付时间</th></tr></thead><tbody>"
+        + "".join(body_rows)
+        + "</tbody></table>"
+        if rows
+        else '<div class="empty">暂无订单</div>'
+    )
+    content = f"""<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="refresh" content="60">
+<title>亮点旅行 · 订单管理</title>
+<style>
+body{{margin:0;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;background:#fafaf7;color:#1f2d26}}
+header{{padding:20px 24px;background:linear-gradient(135deg,#0e7a4c,#1aad6e);color:#fff;display:flex;justify-content:space-between;align-items:center}}
+h1{{margin:0;font-size:20px}}
+.meta{{font-size:13px;opacity:.9}}
+.tabs{{display:flex;gap:8px;padding:16px 24px 0;flex-wrap:wrap}}
+.tab{{padding:7px 14px;border-radius:18px;background:#fff;color:#4a5a52;text-decoration:none;font-size:13px;border:1px solid #e3e9e5}}
+.tab.active{{background:#1aad6e;color:#fff;border-color:#1aad6e}}
+table{{width:calc(100% - 48px);margin:16px 24px 40px;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;font-size:13px}}
+th,td{{padding:11px 12px;text-align:left;border-bottom:1px solid #eef2ef;vertical-align:top}}
+th{{background:#f3f7f4;font-weight:600;color:#3d5147}}
+tr.paid td{{background:#f4fbf7}}
+td:nth-child(2){{white-space:nowrap}}
+.actions{{margin-left:auto}}
+.actions a{{color:#fff;font-size:13px}}
+.empty{{padding:60px;text-align:center;color:#8a9a91}}
+</style></head><body>
+<header><div><h1>亮点旅行 · 订单管理</h1><div class="meta">共 {len(rows)} 条 · 每 60 秒自动刷新 · 最近 500 条</div></div>
+<div class="actions"><a href="/admin/orders.csv">导出 CSV</a></div></header>
+<div class="tabs">{tab_html}</div>
+{table}
+</body></html>"""
+    return HTMLResponse(content)
+
+
+@app.get("/admin/orders.csv")
+def admin_orders_csv(_: None = Depends(require_admin)) -> Response:
+    rows = _admin_rows("")
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["订单号", "状态", "路线", "团期", "人数", "金额", "出行人", "手机号", "下单时间", "支付时间"])
+    for row in rows:
+        travelers = json.loads(row["travelers"])
+        first = travelers[0] if travelers else {}
+        writer.writerow([
+            row["id"],
+            ORDER_STATUS_CN.get(row["status"], row["status"]),
+            row["route_name"],
+            f'{row["session_date"]} {row["session_week"]}',
+            row["adults"] + row["children"],
+            row["total"],
+            first.get("name", ""),
+            first.get("phone", ""),
+            _fmt_time(row["created_at"]),
+            _fmt_time(row["paid_at"]),
+        ])
+    return Response(
+        content="\ufeff" + buf.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": "attachment; filename=liangdian-orders.csv"},
+    )
+
+
+async def notify_admin_paid(order_id: str) -> None:
+    if not ADMIN_FEISHU_WEBHOOK:
+        return
+    with get_conn() as conn:
+        row = conn.execute("SELECT * FROM orders WHERE id=?", (order_id,)).fetchone()
+    if row is None:
+        return
+    travelers = json.loads(row["travelers"])
+    first = travelers[0] if travelers else {}
+    text = "\n".join([
+        "💰 收到新订单",
+        f"订单号：{row['id']}",
+        f"路线：{row['route_name']}",
+        f"团期：{row['session_date']} {row['session_week']}",
+        f"人数：{row['adults'] + row['children']} 人",
+        f"金额：¥{row['total']}",
+        f"出行人：{first.get('name', '')} {first.get('phone', '')}",
+        f"支付时间：{_fmt_time(row['paid_at'])}",
+    ])
+    try:
+        async with httpx.AsyncClient(timeout=5) as client:
+            await client.post(
+                ADMIN_FEISHU_WEBHOOK,
+                json={"msg_type": "text", "content": {"text": text}},
+            )
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("飞书订单通知失败：%s", exc)

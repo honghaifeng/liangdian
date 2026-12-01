@@ -1,0 +1,302 @@
+@use '@/styles/variables.scss' as *;
+
+.page {
+  min-height: 100vh;
+  padding: 24rpx 0 56rpx;
+  background: $color-bg-page;
+}
+
+.banner {
+  margin: 0 $page-padding;
+  padding: 32rpx;
+  border-radius: 24rpx;
+  background: linear-gradient(135deg, #0e7a4c 0%, #1aad6e 60%, #3fc68c 100%);
+}
+
+.bannerTitle {
+  display: block;
+  font-size: 34rpx;
+  font-weight: $font-weight-bold;
+  color: #fff;
+}
+
+.bannerDesc {
+  display: block;
+  margin-top: 8rpx;
+  font-size: 21rpx;
+  color: rgba(255, 255, 255, 0.86);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 20rpx;
+  margin: 24rpx $page-padding 0;
+}
+
+.card {
+  padding: 26rpx 24rpx 12rpx;
+  background: $color-bg-card;
+  border-radius: 24rpx;
+  box-shadow: $shadow-card;
+}
+
+.cardHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16rpx;
+}
+
+.routeName {
+  flex: 1;
+  min-width: 0;
+  font-size: 28rpx;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+  @include text-ellipsis;
+}
+
+.statusTag {
+  flex-shrink: 0;
+  padding: 4rpx 14rpx;
+  border-radius: $radius-xs;
+  font-size: 18rpx;
+  color: $color-primary-dark;
+  background: $color-primary-soft;
+}
+
+.statusTagDone {
+  color: $color-text-tertiary;
+  background: $color-bg-muted;
+}
+
+.meta {
+  display: block;
+  margin-top: 8rpx;
+  font-size: 22rpx;
+  color: $color-text-secondary;
+}
+
+.orderNo {
+  display: block;
+  margin-top: 4rpx;
+  font-size: 20rpx;
+  color: $color-text-tertiary;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  margin-top: 20rpx;
+  padding: 20rpx 0;
+  border-top: 1rpx solid $color-divider;
+}
+
+.rowInfo {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.rowLabel {
+  font-size: 24rpx;
+  color: $color-text-primary;
+}
+
+.rowState {
+  font-size: 20rpx;
+  color: $color-warning;
+}
+
+.rowStateDone {
+  color: $color-primary;
+}
+
+.rowBtn {
+  flex-shrink: 0;
+  padding: 0 26rpx;
+  height: 56rpx;
+  border-radius: 28rpx;
+  font-size: 22rpx;
+  color: $color-text-secondary;
+  background: $color-bg-muted;
+  @include flex-center;
+  transition: all $transition-fast;
+
+  &:active {
+    opacity: 0.85;
+  }
+}
+
+.rowBtnPrimary {
+  color: #fff;
+  background: $color-primary;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 140rpx 48rpx;
+}
+
+.emptyIcon {
+  font-size: 84rpx;
+  line-height: 1;
+}
+
+.emptyTitle {
+  margin-top: 24rpx;
+  font-size: 28rpx;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.emptyDesc {
+  margin-top: 8rpx;
+  font-size: 22rpx;
+  color: $color-text-tertiary;
+  text-align: center;
+}
+
+.mask {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  visibility: hidden;
+  transition: all $transition-base;
+}
+
+.maskShow {
+  opacity: 1;
+  visibility: visible;
+}
+
+.sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 16rpx 32rpx calc(32rpx + env(safe-area-inset-bottom));
+  background: $color-bg-card;
+  border-radius: 32rpx 32rpx 0 0;
+  transform: translateY(100%);
+  transition: transform $transition-base;
+}
+
+.sheetShow {
+  transform: translateY(0);
+}
+
+.grab {
+  width: 72rpx;
+  height: 8rpx;
+  margin: 0 auto 16rpx;
+  border-radius: 4rpx;
+  background: $color-border;
+}
+
+.sheetHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.sheetTitle {
+  font-size: 32rpx;
+  font-weight: $font-weight-bold;
+  color: $color-text-primary;
+}
+
+.sheetClose {
+  padding: 8rpx;
+  font-size: 30rpx;
+  color: $color-text-tertiary;
+}
+
+.sheetOrder {
+  display: block;
+  margin-top: 6rpx;
+  font-size: 21rpx;
+  color: $color-text-tertiary;
+}
+
+.segment {
+  display: flex;
+  gap: 12rpx;
+  margin-top: 20rpx;
+  padding: 6rpx;
+  border-radius: 16rpx;
+  background: $color-bg-muted;
+}
+
+.segmentItem {
+  flex: 1;
+  height: 64rpx;
+  border-radius: 12rpx;
+  font-size: 24rpx;
+  color: $color-text-secondary;
+  @include flex-center;
+  transition: all $transition-fast;
+}
+
+.segmentItemOn {
+  font-weight: $font-weight-semibold;
+  color: $color-primary-dark;
+  background: $color-bg-card;
+  box-shadow: $shadow-card;
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding: 20rpx 0;
+  border-bottom: 1rpx solid $color-divider;
+}
+
+.fieldLabel {
+  width: 140rpx;
+  flex-shrink: 0;
+  font-size: 25rpx;
+  color: $color-text-secondary;
+}
+
+.input {
+  flex: 1;
+  font-size: 26rpx;
+  color: $color-text-primary;
+}
+
+.placeholder {
+  color: $color-text-disabled;
+}
+
+.sheetTip {
+  display: block;
+  margin-top: 16rpx;
+  font-size: 20rpx;
+  color: $color-text-tertiary;
+}
+
+.submitBtn {
+  height: $button-height-lg;
+  margin-top: 24rpx;
+  border-radius: $radius-button;
+  font-size: 30rpx;
+  font-weight: $font-weight-semibold;
+  color: #fff;
+  background: $color-primary;
+  @include flex-center;
+  transition: all $transition-fast;
+
+  &:active {
+    opacity: 0.9;
+    transform: scale(0.99);
+  }
+}

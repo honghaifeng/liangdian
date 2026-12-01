@@ -1,0 +1,14 @@
+[Unit]
+Description=liangdian mini program API
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/liangdian-api
+EnvironmentFile=/opt/liangdian-api/.env
+ExecStart=/opt/liangdian-api/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8781
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

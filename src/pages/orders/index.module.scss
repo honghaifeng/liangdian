@@ -1,0 +1,112 @@
+@use '@/styles/variables.scss' as *;
+
+.page {
+  min-height: 100vh;
+  padding-bottom: 40rpx;
+  background: $color-bg-page;
+}
+
+.tabs {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  background: $color-bg-card;
+  border-bottom: 1rpx solid $color-divider;
+}
+
+.tab {
+  position: relative;
+  flex: 1;
+  padding: 24rpx 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4rpx;
+  font-size: 25rpx;
+  color: $color-text-tertiary;
+}
+
+.tabOn {
+  color: $color-text-primary;
+  font-weight: $font-weight-semibold;
+
+  &::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 36rpx;
+    height: 6rpx;
+    border-radius: 3rpx;
+    background: $color-primary;
+  }
+}
+
+.tabCount {
+  min-width: 26rpx;
+  height: 26rpx;
+  padding: 0 6rpx;
+  border-radius: 13rpx;
+  font-size: 17rpx;
+  line-height: 26rpx;
+  text-align: center;
+  color: $color-text-tertiary;
+  background: $color-bg-hover;
+}
+
+.tabOn .tabCount {
+  color: $color-primary-dark;
+  background: $color-primary-soft;
+}
+
+.note {
+  margin: 20rpx $page-padding 0;
+  padding: 14rpx 20rpx;
+  border-radius: 12rpx;
+  font-size: 20rpx;
+  color: $color-text-tertiary;
+  background: $color-bg-muted;
+}
+
+.list {
+  margin-top: 20rpx;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 120rpx 48rpx;
+}
+
+.emptyIcon {
+  font-size: 72rpx;
+  line-height: 1;
+  opacity: 0.7;
+}
+
+.emptyTitle {
+  margin-top: 24rpx;
+  font-size: 28rpx;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.emptyDesc {
+  margin-top: 8rpx;
+  font-size: 22rpx;
+  color: $color-text-tertiary;
+}
+
+.emptyBtn {
+  margin-top: 32rpx;
+  padding: 0 48rpx;
+  height: 68rpx;
+  border-radius: 34rpx;
+  font-size: 24rpx;
+  color: #fff;
+  background: $color-primary;
+  @include flex-center;
+}

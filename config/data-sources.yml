@@ -1,0 +1,7 @@
+project: liangdian
+shared:
+  - data/shared/design
+project:
+  - data/projects/liangdian/input
+  - data/projects/liangdian/working
+  - data/projects/liangdian/export

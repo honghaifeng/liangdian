@@ -1,0 +1,68 @@
+@use '@/styles/variables.scss' as *;
+
+.page {
+  min-height: 100vh;
+  padding: 24rpx 0 56rpx;
+  background: $color-bg-page;
+}
+
+.header {
+  margin: 0 $page-padding;
+  padding: 36rpx 32rpx;
+  border-radius: 24rpx;
+  background: linear-gradient(135deg, #0e7a4c 0%, #1aad6e 60%, #3fc68c 100%);
+}
+
+.title {
+  display: block;
+  font-size: 40rpx;
+  font-weight: $font-weight-bold;
+  color: #ffffff;
+}
+
+.subtitle {
+  display: block;
+  margin-top: 10rpx;
+  font-size: 22rpx;
+  color: rgba(255, 255, 255, 0.86);
+}
+
+.card {
+  margin: 24rpx $page-padding 0;
+  padding: 32rpx 28rpx;
+  background: $color-bg-card;
+  border-radius: 24rpx;
+}
+
+.section {
+  & + & {
+    margin-top: 36rpx;
+  }
+}
+
+.sectionTitle {
+  display: block;
+  margin-bottom: 14rpx;
+  font-size: 28rpx;
+  font-weight: $font-weight-bold;
+  color: $color-text-primary;
+}
+
+.para {
+  display: block;
+  font-size: 25rpx;
+  line-height: 1.8;
+  color: $color-text-secondary;
+
+  & + & {
+    margin-top: 8rpx;
+  }
+}
+
+.footer {
+  display: block;
+  margin-top: 40rpx;
+  text-align: center;
+  font-size: 20rpx;
+  color: $color-text-disabled;
+}

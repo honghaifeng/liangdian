@@ -1,0 +1,175 @@
+@use '@/styles/variables.scss' as *;
+
+.mask {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: flex-end;
+  background: rgba(0, 0, 0, 0);
+  pointer-events: none;
+  transition: background $transition-base;
+}
+
+.maskShow {
+  background: rgba(0, 0, 0, 0.45);
+  pointer-events: auto;
+}
+
+.sheet {
+  width: 100%;
+  max-height: 75vh;
+  display: flex;
+  flex-direction: column;
+  background: $color-bg-card;
+  border-radius: 32rpx 32rpx 0 0;
+  padding-bottom: calc(24rpx + env(safe-area-inset-bottom));
+  transform: translateY(100%);
+  transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+.sheetShow {
+  transform: translateY(0);
+}
+
+.grab {
+  width: 72rpx;
+  height: 8rpx;
+  margin: 16rpx auto 4rpx;
+  border-radius: 4rpx;
+  background: #dddddd;
+}
+
+.header {
+  position: relative;
+  padding: 16rpx 32rpx 20rpx;
+  text-align: center;
+  border-bottom: 1rpx solid $color-divider;
+}
+
+.title {
+  font-size: 30rpx;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.close {
+  position: absolute;
+  right: 32rpx;
+  top: 10rpx;
+  padding: 8rpx;
+  font-size: 30rpx;
+  color: $color-text-tertiary;
+}
+
+.list {
+  flex: 1;
+  max-height: 50vh;
+  padding: 20rpx 32rpx 0;
+  box-sizing: border-box;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  padding: 22rpx 20rpx;
+  margin-bottom: 16rpx;
+  border: 2rpx solid $color-border;
+  border-radius: 20rpx;
+  transition: all $transition-fast;
+}
+
+.itemOn {
+  border-color: $color-primary;
+  background: #f2fbf6;
+}
+
+.itemDisabled {
+  opacity: 0.45;
+}
+
+.dateCol {
+  width: 176rpx;
+  flex-shrink: 0;
+}
+
+.date {
+  display: block;
+  font-size: 30rpx;
+  font-weight: $font-weight-bold;
+  color: $color-text-primary;
+}
+
+.week {
+  display: block;
+  margin-top: 2rpx;
+  font-size: 20rpx;
+  color: $color-text-tertiary;
+}
+
+.mid {
+  flex: 1;
+  min-width: 0;
+}
+
+.flag {
+  padding: 4rpx 12rpx;
+  border-radius: 8rpx;
+  font-size: 20rpx;
+  color: $color-primary-dark;
+  background: $color-primary-soft;
+  white-space: nowrap;
+}
+
+.right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4rpx;
+  flex-shrink: 0;
+}
+
+.rest {
+  font-size: 20rpx;
+}
+
+.restFew {
+  color: $color-price;
+}
+
+.restMany {
+  color: $color-primary;
+}
+
+.price {
+  font-size: 28rpx;
+  font-weight: $font-weight-bold;
+  color: $color-price;
+}
+
+.foot {
+  padding: 16rpx 32rpx 0;
+}
+
+.next {
+  @include button-reset;
+  width: 100%;
+  height: 88rpx;
+  border-radius: $radius-button;
+  font-size: 30rpx;
+  font-weight: $font-weight-semibold;
+  color: $color-text-white;
+  background: $color-primary;
+  transition: all $transition-fast;
+
+  &:active {
+    opacity: 0.9;
+    transform: scale(0.99);
+  }
+}
+
+.nextDisabled {
+  background: #d1d5db;
+  color: $color-text-white;
+}
