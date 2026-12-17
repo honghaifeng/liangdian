@@ -13,12 +13,13 @@ import time
 import uuid
 from pathlib import Path
 from typing import Literal
+from urllib.parse import quote
 
 import httpx
 import jwt
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
 from . import wxpay
@@ -112,6 +113,8 @@ DEFAULT_CONFIG = {
         },
     ],
     "detailTabs": ["亮点", "行程", "费用", "须知"],
+    # native=小程序原生详情页；web=/r/{id} 网页版详情（需先在微信后台配置业务域名）
+    "detailMode": "native",
     "filterChips": {
         "weekend": ["本周", "下周", "2天", "3天"],
         "hiking": ["1-2星", "3星+", "露营"],
@@ -328,6 +331,12 @@ ORDER_STATUS_CN = {
     "cancelled": "已关闭",
     "refunded": "已退款",
 }
+
+# 网页版详情（/r/{id}）公众号 JSAPI 支付相关配置
+PUBLIC_BASE = os.getenv("PUBLIC_BASE", "https://ld.fronted.love").rstrip("/")
+MP_OPENID_PREFIX = "mp_"
+H5_COOKIE = "ld_h5"
+H5_TOKEN_TTL = 7 * 24 * 3600
 
 app = FastAPI(title="liangdian-api", version="1.0.0")
 logger = logging.getLogger("liangdian")
@@ -946,6 +955,179 @@ def cancel_order(order_id: str, openid: str = Depends(current_openid)) -> dict:
             raise HTTPException(status_code=409, detail="订单状态不可取消")
         conn.execute("UPDATE orders SET status='cancelled' WHERE id=?", (order_id,))
         row = _get_order(conn, openid, order_id)
+    return order_dict(row)
+
+
+# ---------- 网页版详情（公众号 H5）JSAPI 支付 ----------
+
+
+class H5TravelerIn(BaseModel):
+    name: str = Field(min_length=1, max_length=30)
+    phone: str = Field(min_length=1, max_length=20)
+    type: Literal["adult", "child"] = "adult"
+
+
+class H5OrderIn(BaseModel):
+    routeId: int
+    sessionIndex: int = Field(ge=0)
+    travelers: list[H5TravelerIn] = Field(min_length=1, max_length=20)
+
+
+def _h5_openid(request: Request) -> str | None:
+    """读取公众号授权后写入的 cookie，返回带 mp_ 前缀的 openid。"""
+    token = request.cookies.get(H5_COOKIE)
+    if not token:
+        return None
+    try:
+        payload = jwt.decode(token, JWT_SECRET, algorithms=["HS256"])
+    except jwt.PyJWTError:
+        return None
+    openid = str(payload.get("sub") or "")
+    return openid if openid.startswith(MP_OPENID_PREFIX) else None
+
+
+def _safe_next(target: str) -> str:
+    """只允许站内相对路径，避免开放重定向。"""
+    return target if target.startswith("/") and not target.startswith("//") else "/"
+
+
+@app.get("/api/h5/session")
+def h5_session(request: Request) -> dict:
+    openid = _h5_openid(request)
+    enabled = wxpay.mp_enabled()
+    return {
+        "mpEnabled": enabled,
+        "loggedIn": bool(openid),
+        "authUrl": "/api/h5/oauth" if enabled and not openid else "",
+    }
+
+
+@app.get("/api/h5/oauth")
+def h5_oauth(next: str = "/") -> Response:
+    if not wxpay.mp_enabled():
+        raise HTTPException(status_code=503, detail="公众号网页授权未配置")
+    redirect_uri = quote(f"{PUBLIC_BASE}/api/h5/oauth/cb", safe="")
+    url = (
+        "https://open.weixin.qq.com/connect/oauth2/authorize"
+        f"?appid={wxpay.MP_APPID}&redirect_uri={redirect_uri}"
+        f"&response_type=code&scope=snsapi_base&state={quote(_safe_next(next), safe='')}#wechat_redirect"
+    )
+    return RedirectResponse(url)
+
+
+@app.get("/api/h5/oauth/cb")
+async def h5_oauth_cb(code: str = "", state: str = "/") -> Response:
+    target = _safe_next(state)
+    if not code:
+        return RedirectResponse(target)
+    async with httpx.AsyncClient(timeout=10) as client:
+        resp = await client.get(
+            "https://api.weixin.qq.com/sns/oauth2/access_token",
+            params={
+                "appid": wxpay.MP_APPID,
+                "secret": wxpay.MP_SECRET,
+                "code": code,
+                "grant_type": "authorization_code",
+            },
+        )
+    data = resp.json()
+    openid = data.get("openid")
+    if not openid:
+        logger.warning("公众号网页授权失败：%s", data)
+        raise HTTPException(status_code=502, detail=f"公众号授权失败：{data.get('errmsg', '未知错误')}")
+    token = jwt.encode(
+        {"sub": f"{MP_OPENID_PREFIX}{openid}", "exp": int(time.time()) + H5_TOKEN_TTL},
+        JWT_SECRET,
+        algorithm="HS256",
+    )
+    response = RedirectResponse(target)
+    response.set_cookie(
+        H5_COOKIE,
+        token,
+        max_age=H5_TOKEN_TTL,
+        path="/",
+        httponly=True,
+        samesite="lax",
+        secure=True,
+    )
+    return response
+
+
+@app.post("/api/h5/orders")
+async def h5_create_order(body: H5OrderIn, request: Request) -> dict:
+    """网页下单：建单后直接返回公众号 JSAPI 支付参数。"""
+    openid = _h5_openid(request)
+    if not openid:
+        raise HTTPException(status_code=401, detail="请先在微信中完成授权")
+    if not wxpay.mp_enabled():
+        raise HTTPException(status_code=503, detail="公众号支付未配置")
+    adults = sum(1 for t in body.travelers if t.type == "adult")
+    children = len(body.travelers) - adults
+    order = create_order(
+        OrderIn(
+            routeId=body.routeId,
+            sessionIndex=body.sessionIndex,
+            adults=adults,
+            children=children,
+            travelers=[TravelerIn(name=t.name, phone=t.phone, type=t.type) for t in body.travelers],
+        ),
+        openid,
+    )
+    try:
+        prepay_id = await wxpay.create_jsapi(
+            openid[len(MP_OPENID_PREFIX):],
+            order["id"],
+            order["total"] * 100,
+            order["routeName"],
+            appid=wxpay.MP_APPID,
+        )
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    return {
+        "order": order,
+        "payParams": wxpay.build_pay_params(prepay_id, appid=wxpay.MP_APPID),
+    }
+
+
+@app.get("/api/h5/orders/{order_id}")
+def h5_order_detail(order_id: str, request: Request) -> dict:
+    openid = _h5_openid(request)
+    if not openid:
+        raise HTTPException(status_code=401, detail="请先在微信中完成授权")
+    with get_conn() as conn:
+        row = _get_order(conn, openid, order_id)
+    return order_dict(row)
+
+
+@app.post("/api/h5/orders/{order_id}/confirm")
+async def h5_order_confirm(order_id: str, request: Request) -> dict:
+    """支付回调可能延迟，前端支付成功后调用一次主动查询补单。"""
+    openid = _h5_openid(request)
+    if not openid:
+        raise HTTPException(status_code=401, detail="请先在微信中完成授权")
+    if not wxpay.enabled():
+        raise HTTPException(status_code=503, detail="微信支付尚未配置")
+    with get_conn() as conn:
+        row = _get_order(conn, openid, order_id)
+        if row["status"] == "paid":
+            return order_dict(row)
+        if row["status"] != "pending":
+            raise HTTPException(status_code=409, detail="订单状态不可支付")
+    try:
+        data = await wxpay.query(order_id)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    if data.get("trade_state") != "SUCCESS":
+        raise HTTPException(status_code=409, detail="支付尚未完成")
+    with get_conn() as conn:
+        cur = conn.execute(
+            "UPDATE orders SET status='paid', paid_at=? WHERE id=? AND status='pending'",
+            (now_ms(), order_id),
+        )
+        changed = cur.rowcount
+        row = _get_order(conn, openid, order_id)
+    if changed:
+        await notify_admin_paid(order_id)
     return order_dict(row)
 
 

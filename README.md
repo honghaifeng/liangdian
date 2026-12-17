@@ -204,6 +204,8 @@ cp .env.example .env          # 填写真实配置
 | `WXPAY_PRIVATE_KEY_PATH` | 商户私钥 `apiclient_key.pem` 路径 |
 | `WXPAY_PUBLIC_KEY_PATH` / `WXPAY_PUBLIC_KEY_ID` | 微信支付公钥与公钥 ID（回调验签） |
 | `WXPAY_NOTIFY_URL` | 支付回调地址，默认 `https://ld.fronted.love/api/pay/notify` |
+| `MP_APPID` / `MP_SECRET` | 认证服务号 AppID/Secret，用于网页版 `/r/{id}` 的 JSAPI 支付，留空则降级为小程序码 |
+| `PUBLIC_BASE` | 对外站点根地址，默认 `https://ld.fronted.love`，用于拼接公众号授权回调 |
 | `ADMIN_USER` / `ADMIN_PASSWORD` | 管理后台 Basic Auth 账号密码 |
 | `ADMIN_FEISHU_WEBHOOK` | 可选，支付成功推送飞书群机器人 |
 | `ADMIN_FEISHU_AT` | 可选，群内 @ 提醒：`all`=@所有人（默认），留空=不 @，`ou_xxx`=@指定人 |
@@ -238,6 +240,12 @@ cp .env.example .env          # 填写真实配置
 | GET / POST | `/api/contracts` | 合同记录 / 签署记录 |
 | GET / POST | `/api/invoices` | 发票记录 / 申请 |
 | POST | `/api/upload/policy` | OSS 直传签名（用户头像） |
+| GET | `/api/h5/session` | 网页版登录态（是否已公众号授权、公众号支付是否可用） |
+| GET | `/api/h5/oauth` | 公众号网页授权跳转（`next=/r/{id}`） |
+| GET | `/api/h5/oauth/cb` | 授权回调：换 openid 并写入 cookie |
+| POST | `/api/h5/orders` | 网页下单 + 公众号 JSAPI 下单，返回支付参数 |
+| GET | `/api/h5/orders/{id}` | 网页订单状态 |
+| POST | `/api/h5/orders/{id}/confirm` | 支付后主动查单补单 |
 
 ### 管理端（Basic Auth）
 
@@ -349,6 +357,25 @@ location /admin {
 
 退款走 `/api/orders/{id}/refund` → 微信支付退款接口。
 
+### 网页版路线详情（`/r/{id}`）与公众号支付
+
+`/r/{id}` 由独立进程 `server/page/page.py` 提供（systemd `liangdian-page`，监听 127.0.0.1:8790，nginx `location /r/` 反代），纯标准库直读同一份 SQLite。它的报名按钮按运行环境分三种走法：
+
+| 打开环境 | 行为 |
+| --- | --- |
+| 小程序 `web-view` 内 | `wx.miniProgram.navigateTo('/pages/order/index?routeId=…')` 回到小程序原生下单页，走小程序支付 |
+| 微信内浏览器（公众号 JSAPI 已配置） | 公众号网页授权拿 openid → `/api/h5/orders` 建单并下单 → `WeixinJSBridge.getBrandWCPayRequest` 拉起收银台 → `/r/paid` 结果页 |
+| 微信外浏览器 / 未配置公众号 | 弹层展示路线小程序码，提示长按识别到小程序内支付 |
+
+公众号 JSAPI 支付需要同时满足（缺一则自动降级为小程序码）：
+
+1. 认证服务号，`.env` 配置 `MP_APPID` / `MP_SECRET`
+2. 公众号后台「网页授权域名」填 `ld.fronted.love`
+3. 商户平台「AppID 账号管理」关联该服务号
+4. 商户平台「支付授权目录」填 `https://ld.fronted.love/r/`
+
+> 微信支付 H5（MWEB）产品权限未开通，故网页端不走 H5 支付。
+
 ### 小程序域名
 
 微信公众平台 → 开发管理 → 开发设置 → 服务器域名：
@@ -395,6 +422,8 @@ location /admin {
 | 发票 | 仅记录申请，无真实开票与推送卡包 |
 | 退款 | 调用微信退款接口，到账时间以微信与银行为准 |
 | 分类 key | 五大分类 key 固定（weekend/hiking/smallgroup/domestic/winter），新增分类需发版 |
+| 网页版详情 | `/pages/webview` 打开 `/r/{id}` 需要小程序后台「业务域名」校验 `ld.fronted.love`（待配置，校验文件放 `/var/www/ld-verify/`） |
+| 公众号支付 | 代码已就绪但需认证服务号 `MP_APPID`/`MP_SECRET` 与商户号关联，未配置时网页端只展示小程序码 |
 
 ## 安全说明
 

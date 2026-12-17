@@ -14,7 +14,8 @@ export default defineAppConfig({
     'pages/travelers/index',
     'pages/calendar/index',
     'pages/contracts/index',
-    'pages/privacy/index'
+    'pages/privacy/index',
+    'pages/webview/index'
   ],
   window: {
     backgroundTextStyle: 'dark',

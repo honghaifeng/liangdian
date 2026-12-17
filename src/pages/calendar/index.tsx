@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { View, Text, Image } from '@tarojs/components';
-import Taro from '@tarojs/taro';
 import classnames from 'classnames';
 import dayjs from 'dayjs';
 import { formatSessionRest } from '@/utils/format';
@@ -11,6 +10,7 @@ import {
   groupSessionsByDate
 } from '@/utils/calendar';
 import type { BoardKey } from '@/types';
+import { openRouteDetail } from '@/utils/nav';
 import styles from './index.module.scss';
 
 const WEEK_LABELS = ['日', '一', '二', '三', '四', '五', '六'];
@@ -58,7 +58,7 @@ const CalendarPage: React.FC = () => {
   };
 
   const goDetail = (routeId: number) => {
-    Taro.navigateTo({ url: `/pages/detail/index?id=${routeId}` });
+    openRouteDetail(routeId);
   };
 
   const selectedDay = selected ? dayjs(selected) : null;

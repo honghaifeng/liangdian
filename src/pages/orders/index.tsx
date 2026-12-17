@@ -6,6 +6,7 @@ import OrderCard from '@/components/OrderCard';
 import { useAppStore } from '@/store/useAppStore';
 import { payOrderFlow } from '@/services/payment';
 import type { Order, OrderStatus } from '@/types';
+import { openRouteDetail } from '@/utils/nav';
 import styles from './index.module.scss';
 
 interface TabItem {
@@ -132,7 +133,7 @@ const OrdersPage: React.FC = () => {
               onCancel={handleCancel}
               onRefund={handleRefund}
               onClick={item =>
-                Taro.navigateTo({ url: `/pages/detail/index?id=${item.routeId}` })
+                openRouteDetail(item.routeId)
               }
             />
           ))}

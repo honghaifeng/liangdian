@@ -3,6 +3,7 @@ import { View, Text, Image, Swiper, SwiperItem } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import { toBannerImage } from '@/data/routes';
 import RouteCard from '@/components/RouteCard';
+import { openRouteDetail } from '@/utils/nav';
 import { useAppConfig, useCategories, useRoutes } from '@/store/useCatalogStore';
 import type { BoardKey, Route } from '@/types';
 import styles from './index.module.scss';
@@ -23,7 +24,7 @@ const HomePage: React.FC = () => {
   };
 
   const goDetail = (id: number) => {
-    Taro.navigateTo({ url: `/pages/detail/index?id=${id}` });
+    openRouteDetail(id);
   };
 
   const goBoardTab = () => {

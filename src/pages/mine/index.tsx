@@ -6,6 +6,7 @@ import OrderCard from '@/components/OrderCard';
 import { isCouponAvailable, useAppStore } from '@/store/useAppStore';
 import { uploadMedia } from '@/services/api';
 import { maskPhone } from '@/utils/format';
+import { openRouteDetail } from '@/utils/nav';
 import styles from './index.module.scss';
 
 const MinePage: React.FC = () => {
@@ -228,7 +229,7 @@ const MinePage: React.FC = () => {
               now={now}
               compact
               onClick={item =>
-                Taro.navigateTo({ url: `/pages/detail/index?id=${item.routeId}` })
+                openRouteDetail(item.routeId)
               }
             />
           ))

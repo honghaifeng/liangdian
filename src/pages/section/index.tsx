@@ -7,6 +7,7 @@ import RouteCard from '@/components/RouteCard';
 import { useAppConfig, useCategories, useRoutes } from '@/store/useCatalogStore';
 import type { BoardKey } from '@/types';
 import { isNextWeek, isThisWeek, parseSessionDate } from '@/utils/format';
+import { openRouteDetail } from '@/utils/nav';
 import styles from './index.module.scss';
 
 const CHIP_FALLBACK: Record<BoardKey, string[]> = {
@@ -83,7 +84,7 @@ const SectionPage: React.FC = () => {
   };
 
   const goDetail = (id: number) => {
-    Taro.navigateTo({ url: `/pages/detail/index?id=${id}` });
+    openRouteDetail(id);
   };
 
   const recommendations = routes.filter(item => item.category === board).slice(0, 2);

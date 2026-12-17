@@ -108,6 +108,7 @@ export interface AppConfigPayload {
   }>;
   detailTabs?: string[];
   filterChips?: Record<string, string[]>;
+  detailMode?: 'native' | 'web';
 }
 
 export const fetchCategories = () => request<CategoryPayload[]>('/categories');

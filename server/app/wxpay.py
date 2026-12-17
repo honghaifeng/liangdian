@@ -22,10 +22,18 @@ PUBLIC_KEY_ID = os.getenv("WXPAY_PUBLIC_KEY_ID", "")
 CERT_DIR = Path(os.getenv("WXPAY_CERT_DIR", "/opt/liangdian-api/certs"))
 NOTIFY_URL = os.getenv("WXPAY_NOTIFY_URL", "https://ld.fronted.love/api/pay/notify")
 APPID = os.getenv("WX_APPID", "")
+# 公众号（服务号）AppID：用于网页版 /r/{id} 的 JSAPI 支付；openid 必须在同一 AppID 下获取
+MP_APPID = os.getenv("MP_APPID", "")
+MP_SECRET = os.getenv("MP_SECRET", "")
 
 
 def enabled() -> bool:
     return bool(MCHID and SERIAL_NO and APIV3_KEY and PRIVATE_KEY_PATH and Path(PRIVATE_KEY_PATH).exists())
+
+
+def mp_enabled() -> bool:
+    """公众号 JSAPI 可用：商户号已配置 + 公众号 AppID/Secret 已配置。"""
+    return bool(enabled() and MP_APPID and MP_SECRET)
 
 
 def _private_key():
@@ -64,12 +72,14 @@ async def _request(method: str, url_path: str, payload: dict | None = None) -> d
     return resp.json() if resp.content else {}
 
 
-async def create_jsapi(openid: str, out_trade_no: str, amount_fen: int, description: str) -> str:
+async def create_jsapi(
+    openid: str, out_trade_no: str, amount_fen: int, description: str, appid: str | None = None
+) -> str:
     data = await _request(
         "POST",
         "/v3/pay/transactions/jsapi",
         {
-            "appid": APPID,
+            "appid": appid or APPID,
             "mchid": MCHID,
             "description": description[:40],
             "out_trade_no": out_trade_no,
@@ -84,11 +94,11 @@ async def create_jsapi(openid: str, out_trade_no: str, amount_fen: int, descript
     return prepay_id
 
 
-def build_pay_params(prepay_id: str) -> dict:
+def build_pay_params(prepay_id: str, appid: str | None = None) -> dict:
     timestamp = str(int(time.time()))
     nonce = uuid.uuid4().hex
     package = f"prepay_id={prepay_id}"
-    message = f"{APPID}\n{timestamp}\n{nonce}\n{package}\n"
+    message = f"{appid or APPID}\n{timestamp}\n{nonce}\n{package}\n"
     return {
         "timeStamp": timestamp,
         "nonceStr": nonce,

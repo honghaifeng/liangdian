@@ -5,6 +5,7 @@ import RouteCard from '@/components/RouteCard';
 import { useAppStore } from '@/store/useAppStore';
 import { useRoutes } from '@/store/useCatalogStore';
 import type { Route } from '@/types';
+import { openRouteDetail } from '@/utils/nav';
 import styles from './index.module.scss';
 
 const FavoritesPage: React.FC = () => {
@@ -25,7 +26,7 @@ const FavoritesPage: React.FC = () => {
                 key={route.id}
                 route={route}
                 onClick={() =>
-                  Taro.navigateTo({ url: `/pages/detail/index?id=${route.id}` })
+                  openRouteDetail(route.id)
                 }
               />
             ))}

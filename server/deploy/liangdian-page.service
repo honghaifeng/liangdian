@@ -1,0 +1,13 @@
+[Unit]
+Description=Liangdian route detail SSR page
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/liangdian-page
+ExecStart=/usr/bin/python3 /opt/liangdian-page/page.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

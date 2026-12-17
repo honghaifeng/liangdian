@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { View, Text } from '@tarojs/components';
-import Taro from '@tarojs/taro';
 import classnames from 'classnames';
 import { CATEGORY_MAP } from '@/data/routes';
 import RouteCard from '@/components/RouteCard';
 import { useCategories, useRoutes } from '@/store/useCatalogStore';
 import type { BoardKey } from '@/types';
+import { openRouteDetail } from '@/utils/nav';
 import styles from './index.module.scss';
 
 type BoardFilter = 'all' | BoardKey;
@@ -23,7 +23,7 @@ const BoardPage: React.FC = () => {
       : current?.note || CATEGORY_MAP[board].note;
 
   const goDetail = (id: number) => {
-    Taro.navigateTo({ url: `/pages/detail/index?id=${id}` });
+    openRouteDetail(id);
   };
 
   return (
