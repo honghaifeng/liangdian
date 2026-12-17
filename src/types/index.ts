@@ -1,4 +1,4 @@
-export type BoardKey = 'weekend' | 'hike' | 'kids' | 'cn' | 'intl';
+export type BoardKey = 'weekend' | 'hiking' | 'smallgroup' | 'domestic' | 'winter';
 
 export type LevelType = 'std' | 'lux' | 'high' | 'kid';
 
@@ -25,7 +25,7 @@ export interface Route {
   dayCount: number;
   price: number;
   childPrice?: number;
-  boards: BoardKey[];
+  category: BoardKey;
   tags: string[];
   sellPoints: string[];
   difficulty: number | null;

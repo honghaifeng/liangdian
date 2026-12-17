@@ -2,27 +2,28 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text } from '@tarojs/components';
 import Taro, { useRouter } from '@tarojs/taro';
 import classnames from 'classnames';
-import { BOARD_MAP } from '@/data/routes';
+import { CATEGORY_MAP } from '@/data/routes';
 import RouteCard from '@/components/RouteCard';
-import { useRoutes } from '@/store/useCatalogStore';
+import { useCategories, useRoutes } from '@/store/useCatalogStore';
 import type { BoardKey } from '@/types';
 import { isNextWeek, isThisWeek, parseSessionDate } from '@/utils/format';
 import styles from './index.module.scss';
 
 const CHIP_MAP: Record<BoardKey, string[]> = {
   weekend: ['本周', '下周', '2天', '3天'],
-  hike: ['1-2星', '3星+', '露营'],
-  kids: ['4-10岁', '6-12岁'],
-  cn: ['云南', '新疆', '四川', '西藏'],
-  intl: ['免签', '落地签', '电子签', '可代办']
+  hiking: ['1-2星', '3星+', '露营'],
+  smallgroup: [],
+  domestic: ['云南', '新疆', '四川', '西藏'],
+  winter: []
 };
 
 const SectionPage: React.FC = () => {
   const router = useRouter();
   const param = router.params.board as BoardKey | undefined;
-  const board: BoardKey = param && BOARD_MAP[param] ? param : 'weekend';
-  const meta = BOARD_MAP[board];
+  const board: BoardKey = param && CATEGORY_MAP[param] ? param : 'weekend';
+  const meta = CATEGORY_MAP[board];
   const routes = useRoutes();
+  const categories = useCategories();
   const [selected, setSelected] = useState<string[]>([]);
 
   useEffect(() => {
@@ -32,7 +33,7 @@ const SectionPage: React.FC = () => {
   const options = CHIP_MAP[board];
 
   const list = useMemo(() => {
-    let result = routes.filter(item => item.boards.includes(board));
+    let result = routes.filter(item => item.category === board);
 
     if (board === 'weekend') {
       const timeChips = selected.filter(item => item === '本周' || item === '下周');
@@ -52,7 +53,7 @@ const SectionPage: React.FC = () => {
       }
     }
 
-    if (board === 'hike' && selected.length > 0) {
+    if (board === 'hiking' && selected.length > 0) {
       const chip = selected[0];
       result = result.filter(route => {
         if (chip === '露营') return route.tags.includes('露营');
@@ -61,21 +62,8 @@ const SectionPage: React.FC = () => {
       });
     }
 
-    if (board === 'kids' && selected.length > 0) {
-      result = result.filter(route => route.ageRange === selected[0]);
-    }
-
-    if (board === 'cn' && selected.length > 0) {
+    if (board === 'domestic' && selected.length > 0) {
       result = result.filter(route => route.province === selected[0]);
-    }
-
-    if (board === 'intl' && selected.length > 0) {
-      const chip = selected[0];
-      result = result.filter(route => {
-        if (!route.visa) return false;
-        if (chip === '可代办') return route.visa.includes('可代办');
-        return route.visa.includes(chip);
-      });
     }
 
     return result;
@@ -95,7 +83,8 @@ const SectionPage: React.FC = () => {
     Taro.navigateTo({ url: `/pages/detail/index?id=${id}` });
   };
 
-  const recommendations = routes.filter(item => item.boards.includes(board)).slice(0, 2);
+  const recommendations = routes.filter(item => item.category === board).slice(0, 2);
+  const catName = categories.find(item => item.key === board)?.name || meta.name;
 
   return (
     <View className={styles.page}>
@@ -103,29 +92,31 @@ const SectionPage: React.FC = () => {
         <Text className={styles.heroIcon}>{meta.icon}</Text>
         <View className={styles.heroInfo}>
           <Text className={styles.heroName} style={{ color: meta.color }}>
-            {meta.name}
+            {catName}
           </Text>
           <Text className={styles.heroNote}>{meta.note}</Text>
         </View>
       </View>
 
-      <View className={styles.chips}>
-        <View
-          className={classnames(styles.chip, selected.length === 0 && styles.chipOn)}
-          onClick={() => setSelected([])}
-        >
-          全部
-        </View>
-        {options.map(option => (
+      {options.length > 0 && (
+        <View className={styles.chips}>
           <View
-            key={option}
-            className={classnames(styles.chip, selected.includes(option) && styles.chipOn)}
-            onClick={() => toggleChip(option)}
+            className={classnames(styles.chip, selected.length === 0 && styles.chipOn)}
+            onClick={() => setSelected([])}
           >
-            {option}
+            全部
           </View>
-        ))}
-      </View>
+          {options.map(option => (
+            <View
+              key={option}
+              className={classnames(styles.chip, selected.includes(option) && styles.chipOn)}
+              onClick={() => toggleChip(option)}
+            >
+              {option}
+            </View>
+          ))}
+        </View>
+      )}
 
       <View className={styles.head}>
         <Text className={styles.headTitle}>

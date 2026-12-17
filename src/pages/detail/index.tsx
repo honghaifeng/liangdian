@@ -2,11 +2,11 @@ import React, { useState } from 'react';
 import { View, Text, Image } from '@tarojs/components';
 import Taro, { useRouter, useShareAppMessage } from '@tarojs/taro';
 import classnames from 'classnames';
-import { BOARD_MAP } from '@/data/routes';
+import { CATEGORY_MAP } from '@/data/routes';
 import SessionSheet from '@/components/SessionSheet';
 import PosterSheet from '@/components/PosterSheet';
 import { useAppStore } from '@/store/useAppStore';
-import { useCatalogLoaded, useRoutes } from '@/store/useCatalogStore';
+import { useCatalogLoaded, useCategories, useRoutes } from '@/store/useCatalogStore';
 import styles from './index.module.scss';
 
 const TABS = ['亮点', '行程', '费用', '须知'];
@@ -16,6 +16,7 @@ const DetailPage: React.FC = () => {
   // 小程序码扫码进入时路线 id 在 scene 参数里
   const sceneId = router.params.scene ? decodeURIComponent(router.params.scene) : '';
   const routes = useRoutes();
+  const categories = useCategories();
   const catalogLoaded = useCatalogLoaded();
   const route = routes.find(item => item.id === Number(router.params.id || sceneId || 0));
   const favorites = useAppStore(state => state.favorites);
@@ -50,13 +51,8 @@ const DetailPage: React.FC = () => {
   const isFav = favorites.includes(route.id);
   const soldOut = route.sessions.every(session => session.left <= 0);
 
-  const keyInfos = route.boards.includes('kids')
-    ? [
-        { label: '适合年龄', value: route.ageRange || '4-12岁' },
-        { label: '亲子领队', value: '全程陪同' },
-        { label: '医护随行', value: '全程配备' }
-      ]
-    : route.boards.includes('hike')
+  const keyInfos =
+    route.category === 'hiking'
       ? [
           { label: '体能要求', value: `${'★'.repeat(route.difficulty || 1)} ${route.difficulty || 1}星` },
           { label: '年龄限制', value: route.ageLimit },
@@ -111,11 +107,11 @@ const DetailPage: React.FC = () => {
         <View className={styles.tagRow}>
           <Text className={styles.levelTag}>{route.level}</Text>
           <Text className={styles.softTag}>{route.days}</Text>
-          {route.boards.map(board => (
-            <Text key={board} className={styles.boardTag}>
-              {BOARD_MAP[board].icon} {BOARD_MAP[board].name}
-            </Text>
-          ))}
+          <Text className={styles.boardTag}>
+            {CATEGORY_MAP[route.category].icon}{' '}
+            {categories.find(item => item.key === route.category)?.name ||
+              CATEGORY_MAP[route.category].name}
+          </Text>
         </View>
         <Text className={styles.name}>{route.name}</Text>
         <Text className={styles.slogan}>{route.slogan}</Text>

@@ -61,7 +61,7 @@ const OrderPage: React.FC = () => {
   const login = useAppStore(state => state.login);
   const createOrder = useAppStore(state => state.createOrder);
 
-  const isKids = !!route?.boards.includes('kids');
+  const isKids = (route?.childPrice || 0) > 0;
   const maxSeats = session && session.left > 0 ? session.left : 0;
   const adultLimit = Math.max(1, Math.min(20, maxSeats));
 

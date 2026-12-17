@@ -22,7 +22,7 @@ export const buildCalendarSessions = (
   const list: CalendarSession[] = [];
 
   routes.forEach(route => {
-    if (board !== 'all' && !route.boards.includes(board)) return;
+    if (board !== 'all' && route.category !== board) return;
     route.sessions.forEach((session, sessionIndex) => {
       const date = parseSessionDate(session.date).startOf('day');
       if (date.isBefore(today) || date.isAfter(limit)) return;

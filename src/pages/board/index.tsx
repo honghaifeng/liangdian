@@ -2,9 +2,9 @@ import React, { useState } from 'react';
 import { View, Text } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import classnames from 'classnames';
-import { BOARD_LIST, BOARD_MAP } from '@/data/routes';
+import { CATEGORY_MAP } from '@/data/routes';
 import RouteCard from '@/components/RouteCard';
-import { useRoutes } from '@/store/useCatalogStore';
+import { useCategories, useRoutes } from '@/store/useCatalogStore';
 import type { BoardKey } from '@/types';
 import styles from './index.module.scss';
 
@@ -13,12 +13,13 @@ type BoardFilter = 'all' | BoardKey;
 const BoardPage: React.FC = () => {
   const [board, setBoard] = useState<BoardFilter>('all');
   const routes = useRoutes();
+  const categories = useCategories();
 
-  const list = board === 'all' ? routes : routes.filter(item => item.boards.includes(board));
+  const list = board === 'all' ? routes : routes.filter(item => item.category === board);
   const note =
     board === 'all'
-      ? `5 大板块 · ${routes.length} 条原创路线 · 一条路线可属多个板块`
-      : BOARD_MAP[board].note;
+      ? `${categories.length} 大板块 · ${routes.length} 条原创路线`
+      : CATEGORY_MAP[board].note;
 
   const goDetail = (id: number) => {
     Taro.navigateTo({ url: `/pages/detail/index?id=${id}` });
@@ -37,20 +38,20 @@ const BoardPage: React.FC = () => {
         >
           全部
         </View>
-        {BOARD_LIST.map(item => (
+        {categories.map(item => (
           <View
             key={item.key}
             className={classnames(styles.chip, board === item.key && styles.chipOn)}
             onClick={() => setBoard(item.key)}
           >
-            {item.icon} {item.name}
+            {CATEGORY_MAP[item.key].icon} {item.name}
           </View>
         ))}
       </View>
 
       <View className={styles.head}>
         <Text className={styles.headTitle}>
-          {board === 'all' ? '全部路线' : BOARD_MAP[board].name}
+          {board === 'all' ? '全部路线' : CATEGORY_MAP[board].name}
         </Text>
         <Text className={styles.headSub}>共 {list.length} 条 · 按最近团期排序</Text>
       </View>

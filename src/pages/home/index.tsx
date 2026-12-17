@@ -1,14 +1,15 @@
 import React from 'react';
 import { View, Text, Image, Swiper, SwiperItem } from '@tarojs/components';
 import Taro from '@tarojs/taro';
-import { BOARD_LIST, toBannerImage } from '@/data/routes';
+import { CATEGORY_MAP, toBannerImage } from '@/data/routes';
 import RouteCard from '@/components/RouteCard';
-import { useRoutes } from '@/store/useCatalogStore';
+import { useCategories, useRoutes } from '@/store/useCatalogStore';
 import type { BoardKey, Route } from '@/types';
 import styles from './index.module.scss';
 
 const HomePage: React.FC = () => {
   const routes = useRoutes();
+  const categories = useCategories();
   const banners = [routes[0], routes[2], routes[8]].filter((item): item is Route => !!item);
   const homeRoutes = routes.slice(0, 4);
 
@@ -56,7 +57,7 @@ const HomePage: React.FC = () => {
       </Swiper>
 
       <View className={styles.trust}>
-        {['国际旅行社资质', '100%原创路线', '安全保障', '不成团赔付'].map(item => (
+        {['100%原创路线', '安全保障', '不成团赔付'].map(item => (
           <View key={item} className={styles.trustItem}>
             <Text className={styles.trustTick}>✔</Text>
             <Text className={styles.trustLabel}>{item}</Text>
@@ -65,14 +66,21 @@ const HomePage: React.FC = () => {
       </View>
 
       <View className={styles.king}>
-        {BOARD_LIST.map(board => (
-          <View key={board.key} className={styles.kingItem} onClick={() => goSection(board.key)}>
-            <View className={styles.kingCircle} style={{ background: board.bg }}>
-              <Text className={styles.kingIcon}>{board.icon}</Text>
+        {categories.map(cat => {
+          const meta = CATEGORY_MAP[cat.key];
+          return (
+            <View
+              key={cat.key}
+              className={styles.kingItem}
+              onClick={() => goSection(cat.key)}
+            >
+              <View className={styles.kingCircle} style={{ background: meta.bg }}>
+                <Text className={styles.kingIcon}>{meta.icon}</Text>
+              </View>
+              <Text className={styles.kingLabel}>{cat.name}</Text>
             </View>
-            <Text className={styles.kingLabel}>{board.name}</Text>
-          </View>
-        ))}
+          );
+        })}
       </View>
 
       <View className={styles.market}>
@@ -106,7 +114,7 @@ const HomePage: React.FC = () => {
           onClick={goBoardTab}
         >
           <Text className={styles.fallbackTitle}>🧭 按目的地找</Text>
-          <Text className={styles.fallbackDesc}>浙江 / 云南 / 新疆 / 日本…</Text>
+          <Text className={styles.fallbackDesc}>浙江 / 云南 / 新疆 / 广西…</Text>
         </View>
         <View
           className={styles.fallbackCard}

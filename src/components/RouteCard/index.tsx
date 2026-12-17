@@ -11,7 +11,7 @@ interface RouteCardProps {
 }
 
 const RouteCard: React.FC<RouteCardProps> = ({ route, onClick }) => {
-  const showStats = route.boards.includes('hike') && route.stats;
+  const showStats = route.category === 'hiking' && route.stats;
   const nearSessions = route.sessions.slice(0, 2);
 
   return (

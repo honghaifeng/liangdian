@@ -3,9 +3,8 @@ import { View, Text, Image } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import classnames from 'classnames';
 import dayjs from 'dayjs';
-import { BOARD_LIST } from '@/data/routes';
 import { formatSessionRest } from '@/utils/format';
-import { useRoutes } from '@/store/useCatalogStore';
+import { useCategories, useRoutes } from '@/store/useCatalogStore';
 import {
   CALENDAR_DAYS,
   buildCalendarSessions,
@@ -21,6 +20,7 @@ type BoardFilter = BoardKey | 'all';
 
 const CalendarPage: React.FC = () => {
   const routes = useRoutes();
+  const categories = useCategories();
   const today = dayjs().startOf('day');
   const limit = today.add(CALENDAR_DAYS, 'day');
   const minMonth = today.startOf('month');
@@ -79,7 +79,7 @@ const CalendarPage: React.FC = () => {
         >
           全部
         </View>
-        {BOARD_LIST.map(item => (
+        {categories.map(item => (
           <View
             key={item.key}
             className={classnames(styles.chip, board === item.key && styles.chipOn)}

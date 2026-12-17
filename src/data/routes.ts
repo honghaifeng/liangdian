@@ -9,7 +9,7 @@ export interface BoardMeta {
   note: string;
 }
 
-export const BOARD_MAP: Record<BoardKey, BoardMeta> = {
+export const CATEGORY_MAP: Record<BoardKey, BoardMeta> = {
   weekend: {
     key: 'weekend',
     name: '超级周末',
@@ -18,46 +18,46 @@ export const BOARD_MAP: Record<BoardKey, BoardMeta> = {
     bg: '#FFF0E9',
     note: '2-3天 · 不用请假 · 周五晚上出发，周一照常上班'
   },
-  hike: {
-    key: 'hike',
+  hiking: {
+    key: 'hiking',
     name: '山野徒步',
     icon: '🥾',
     color: '#1AAD6E',
     bg: '#EAF7F0',
     note: '体能分级 · 里程爬升透明 · 小团出发'
   },
-  kids: {
-    key: 'kids',
-    name: '亲子',
-    icon: '🎈',
-    color: '#3B7CFF',
-    bg: '#EAF2FF',
-    note: '亲子领队全程陪同 · 医护随行 · 自然教育课程'
+  smallgroup: {
+    key: 'smallgroup',
+    name: '小团出行',
+    icon: '🤝',
+    color: '#0EA5E9',
+    bg: '#E8F5FE',
+    note: '中文领队全程 · 行程节奏自由 · 深度慢玩'
   },
-  cn: {
-    key: 'cn',
+  domestic: {
+    key: 'domestic',
     name: '国内旅行',
     icon: '🏔',
     color: '#8B5CF6',
     bg: '#F1EAFF',
     note: '云南 / 新疆 / 四川 / 西藏，深度长线慢慢走'
   },
-  intl: {
-    key: 'intl',
-    name: '国际旅行',
-    icon: '🌏',
-    color: '#FF6B8A',
-    bg: '#FFEFF3',
-    note: '签证协助办理 · 中文领队 · 小团出行'
+  winter: {
+    key: 'winter',
+    name: '精选冬景',
+    icon: '❄️',
+    color: '#2563EB',
+    bg: '#EAF1FF',
+    note: '雪国 · 冰湖 · 温泉，冬季限定精选路线'
   }
 };
 
-export const BOARD_LIST: BoardMeta[] = [
-  BOARD_MAP.weekend,
-  BOARD_MAP.hike,
-  BOARD_MAP.kids,
-  BOARD_MAP.cn,
-  BOARD_MAP.intl
+export const CATEGORY_LIST: BoardMeta[] = [
+  CATEGORY_MAP.weekend,
+  CATEGORY_MAP.hiking,
+  CATEGORY_MAP.smallgroup,
+  CATEGORY_MAP.domestic,
+  CATEGORY_MAP.winter
 ];
 
 const OSS_IMAGE_BASE = 'https://liangdian-assets-2026.oss-cn-hangzhou.aliyuncs.com/routes';
@@ -75,7 +75,7 @@ export const ROUTES: Route[] = [
     days: '2天',
     dayCount: 2,
     price: 699,
-    boards: ['weekend', 'hike'],
+    category: 'hiking',
     tags: ['晚上出发', '不用请假', '徒步'],
     sellPoints: ['🌙 晚上出发', '📅 不用请假', '🥾 轻装徒步', '🔥 星空篝火'],
     difficulty: 2,
@@ -131,7 +131,7 @@ export const ROUTES: Route[] = [
     days: '2天',
     dayCount: 2,
     price: 1299,
-    boards: ['weekend'],
+    category: 'weekend',
     tags: ['温泉', '美宿', '疗愈'],
     sellPoints: ['♨️ 竹林私汤', '🏡 设计美宿', '🥾 轻徒步', '🍃 山野疗愈'],
     difficulty: 1,
@@ -182,7 +182,7 @@ export const ROUTES: Route[] = [
     days: '3天',
     dayCount: 3,
     price: 1299,
-    boards: ['hike'],
+    category: 'hiking',
     tags: ['徒步', '露营', '日出'],
     sellPoints: ['⛺ 山顶露营', '🌄 云海日出', '🥾 进阶徒步', '🔥 营地晚餐'],
     difficulty: 4,
@@ -237,7 +237,7 @@ export const ROUTES: Route[] = [
     days: '5天',
     dayCount: 5,
     price: 3980,
-    boards: ['hike', 'cn'],
+    category: 'hiking',
     tags: ['徒步', '雪山', '小团'],
     sellPoints: ['🏔 梅里雪山', '🥾 雨崩徒步', '🛕 藏地人文', '👥 8人小团'],
     difficulty: 3,
@@ -286,7 +286,7 @@ export const ROUTES: Route[] = [
     dayCount: 2,
     price: 899,
     childPrice: 599,
-    boards: ['kids'],
+    category: 'weekend',
     tags: ['自然教育', '手作', '亲子领队', '医护随行'],
     sellPoints: ['🎋 竹林课堂', '✂️ 手作体验', '👩‍🏫 亲子领队', '🩺 医护随行'],
     difficulty: null,
@@ -337,7 +337,7 @@ export const ROUTES: Route[] = [
     dayCount: 5,
     price: 5980,
     childPrice: 4980,
-    boards: ['kids'],
+    category: 'domestic',
     tags: ['雨林探索', '傣寨体验', '野象谷'],
     sellPoints: ['🌴 雨林探索', '🐘 野象谷', '🏘 傣寨体验', '🩺 医护随行'],
     difficulty: null,
@@ -385,7 +385,7 @@ export const ROUTES: Route[] = [
     days: '7天',
     dayCount: 7,
     price: 4980,
-    boards: ['cn'],
+    category: 'domestic',
     tags: ['雪山', '古城', '美宿'],
     sellPoints: ['🏔 雪山', '🏯 古城', '🏡 美宿', '🚐 小团慢游'],
     difficulty: null,
@@ -435,7 +435,7 @@ export const ROUTES: Route[] = [
     days: '7天',
     dayCount: 7,
     price: 10980,
-    boards: ['cn'],
+    category: 'winter',
     tags: ['小团', '滑雪'],
     sellPoints: ['🎿 粉雪滑雪', '🏔 雪山木屋', '🌌 星空', '👥 小团'],
     difficulty: null,
@@ -484,7 +484,7 @@ export const ROUTES: Route[] = [
     days: '6天',
     dayCount: 6,
     price: 12980,
-    boards: ['intl', 'hike'],
+    category: 'smallgroup',
     tags: ['可代办签证', '徒步', '温泉'],
     sellPoints: ['⛩ 世界遗产', '🥾 40km 徒步', '♨️ 温泉', '🛂 可代办签证'],
     difficulty: 3,
@@ -533,7 +533,7 @@ export const ROUTES: Route[] = [
     days: '10天',
     dayCount: 10,
     price: 14980,
-    boards: ['intl'],
+    category: 'smallgroup',
     tags: ['落地签', '世界遗产'],
     sellPoints: ['🏛 世界遗产', '🐪 沙漠', '🛂 落地签', '👥 中文领队'],
     difficulty: null,
