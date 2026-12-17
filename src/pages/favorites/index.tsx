@@ -1,16 +1,17 @@
 import React from 'react';
 import { View, Text } from '@tarojs/components';
 import Taro from '@tarojs/taro';
-import { getRoute } from '@/data/routes';
 import RouteCard from '@/components/RouteCard';
 import { useAppStore } from '@/store/useAppStore';
+import { useRoutes } from '@/store/useCatalogStore';
 import type { Route } from '@/types';
 import styles from './index.module.scss';
 
 const FavoritesPage: React.FC = () => {
   const favorites = useAppStore(state => state.favorites);
+  const catalog = useRoutes();
   const routes = favorites
-    .map(id => getRoute(id))
+    .map(id => catalog.find(item => item.id === id))
     .filter((route): route is Route => !!route);
 
   return (

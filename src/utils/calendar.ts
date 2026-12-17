@@ -1,5 +1,4 @@
 import dayjs from 'dayjs';
-import { ROUTES } from '@/data/routes';
 import { parseSessionDate } from '@/utils/format';
 import type { BoardKey, Route, RouteSession } from '@/types';
 
@@ -15,13 +14,14 @@ export interface CalendarSession {
 
 /** 按板块聚合所有路线的未来团期，并按日期升序排列 */
 export const buildCalendarSessions = (
-  board: BoardKey | 'all'
+  board: BoardKey | 'all',
+  routes: Route[]
 ): CalendarSession[] => {
   const today = dayjs().startOf('day');
   const limit = today.add(CALENDAR_DAYS, 'day');
   const list: CalendarSession[] = [];
 
-  ROUTES.forEach(route => {
+  routes.forEach(route => {
     if (board !== 'all' && !route.boards.includes(board)) return;
     route.sessions.forEach((session, sessionIndex) => {
       const date = parseSessionDate(session.date).startOf('day');

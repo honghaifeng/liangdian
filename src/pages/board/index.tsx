@@ -2,8 +2,9 @@ import React, { useState } from 'react';
 import { View, Text } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import classnames from 'classnames';
-import { BOARD_LIST, BOARD_MAP, ROUTES, getRoutesByBoard } from '@/data/routes';
+import { BOARD_LIST, BOARD_MAP } from '@/data/routes';
 import RouteCard from '@/components/RouteCard';
+import { useRoutes } from '@/store/useCatalogStore';
 import type { BoardKey } from '@/types';
 import styles from './index.module.scss';
 
@@ -11,11 +12,12 @@ type BoardFilter = 'all' | BoardKey;
 
 const BoardPage: React.FC = () => {
   const [board, setBoard] = useState<BoardFilter>('all');
+  const routes = useRoutes();
 
-  const list = board === 'all' ? ROUTES : getRoutesByBoard(board);
+  const list = board === 'all' ? routes : routes.filter(item => item.boards.includes(board));
   const note =
     board === 'all'
-      ? '5 大板块 · 10 条原创路线 · 一条路线可属多个板块'
+      ? `5 大板块 · ${routes.length} 条原创路线 · 一条路线可属多个板块`
       : BOARD_MAP[board].note;
 
   const goDetail = (id: number) => {

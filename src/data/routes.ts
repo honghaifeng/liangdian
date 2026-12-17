@@ -610,11 +610,4 @@ export const ROUTES: Route[] = [
   }
 ];
 
-export const getRoute = (id: number): Route | undefined => ROUTES.find(item => item.id === id);
-
-export const getRoutesByBoard = (board: BoardKey): Route[] =>
-  ROUTES.filter(item => item.boards.includes(board));
-
-export const HOME_ROUTES = ROUTES.slice(0, 4);
-
 export const toBannerImage = (image: string) => image;

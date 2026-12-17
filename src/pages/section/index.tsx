@@ -2,8 +2,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text } from '@tarojs/components';
 import Taro, { useRouter } from '@tarojs/taro';
 import classnames from 'classnames';
-import { BOARD_MAP, getRoutesByBoard } from '@/data/routes';
+import { BOARD_MAP } from '@/data/routes';
 import RouteCard from '@/components/RouteCard';
+import { useRoutes } from '@/store/useCatalogStore';
 import type { BoardKey } from '@/types';
 import { isNextWeek, isThisWeek, parseSessionDate } from '@/utils/format';
 import styles from './index.module.scss';
@@ -21,6 +22,7 @@ const SectionPage: React.FC = () => {
   const param = router.params.board as BoardKey | undefined;
   const board: BoardKey = param && BOARD_MAP[param] ? param : 'weekend';
   const meta = BOARD_MAP[board];
+  const routes = useRoutes();
   const [selected, setSelected] = useState<string[]>([]);
 
   useEffect(() => {
@@ -30,7 +32,7 @@ const SectionPage: React.FC = () => {
   const options = CHIP_MAP[board];
 
   const list = useMemo(() => {
-    let result = getRoutesByBoard(board);
+    let result = routes.filter(item => item.boards.includes(board));
 
     if (board === 'weekend') {
       const timeChips = selected.filter(item => item === '本周' || item === '下周');
@@ -77,7 +79,7 @@ const SectionPage: React.FC = () => {
     }
 
     return result;
-  }, [board, selected]);
+  }, [board, selected, routes]);
 
   const toggleChip = (chip: string) => {
     if (board === 'weekend') {
@@ -93,7 +95,7 @@ const SectionPage: React.FC = () => {
     Taro.navigateTo({ url: `/pages/detail/index?id=${id}` });
   };
 
-  const recommendations = getRoutesByBoard(board).slice(0, 2);
+  const recommendations = routes.filter(item => item.boards.includes(board)).slice(0, 2);
 
   return (
     <View className={styles.page}>

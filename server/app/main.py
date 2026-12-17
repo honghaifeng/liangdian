@@ -973,7 +973,9 @@ def admin_update_route(rid: int, body: RouteIn, _: None = Depends(require_admin)
     updated = None
     for idx, item in enumerate(items):
         if int(item["id"]) == rid:
-            merged = body.model_dump()
+            # 以现有数据为底，仅覆盖工作台提交的字段，保留详情等扩展字段
+            merged = dict(item)
+            merged.update(body.model_dump())
             merged["id"] = rid
             merged["createdAt"] = item.get("createdAt", now_ms())
             merged["updatedAt"] = now_ms()

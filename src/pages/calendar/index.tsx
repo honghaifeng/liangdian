@@ -5,6 +5,7 @@ import classnames from 'classnames';
 import dayjs from 'dayjs';
 import { BOARD_LIST } from '@/data/routes';
 import { formatSessionRest } from '@/utils/format';
+import { useRoutes } from '@/store/useCatalogStore';
 import {
   CALENDAR_DAYS,
   buildCalendarSessions,
@@ -19,19 +20,20 @@ const WEEK_TEXT = ['周日', '周一', '周二', '周三', '周四', '周五', '
 type BoardFilter = BoardKey | 'all';
 
 const CalendarPage: React.FC = () => {
+  const routes = useRoutes();
   const today = dayjs().startOf('day');
   const limit = today.add(CALENDAR_DAYS, 'day');
   const minMonth = today.startOf('month');
   const maxMonth = limit.startOf('month');
 
-  const initialSessions = buildCalendarSessions('all');
+  const initialSessions = buildCalendarSessions('all', routes);
   const [board, setBoard] = useState<BoardFilter>('all');
   const [month, setMonth] = useState(() => dayjs().startOf('month'));
   const [selected, setSelected] = useState(
     initialSessions[0]?.date || today.format('YYYY-MM-DD')
   );
 
-  const sessions = buildCalendarSessions(board);
+  const sessions = buildCalendarSessions(board, routes);
   const byDate = groupSessionsByDate(sessions);
   const selectedItems = byDate[selected] || [];
   const routeCount = new Set(sessions.map(item => item.route.id)).size;
@@ -42,7 +44,7 @@ const CalendarPage: React.FC = () => {
 
   const changeBoard = (key: BoardFilter) => {
     setBoard(key);
-    const next = buildCalendarSessions(key);
+    const next = buildCalendarSessions(key, routes);
     const inMonth = next.find(item => dayjs(item.date).isSame(month, 'month'));
     setSelected(inMonth ? inMonth.date : next[0]?.date || '');
   };

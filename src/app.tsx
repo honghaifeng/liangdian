@@ -3,6 +3,7 @@ import { useDidShow, useDidHide } from '@tarojs/taro';
 // 全局样式
 import './app.scss';
 import { useAppStore } from './store/useAppStore';
+import { useCatalogStore } from './store/useCatalogStore';
 
 function App(props) {
   // 可以使用所有的 React Hooks
@@ -17,6 +18,7 @@ function App(props) {
     } else {
       state.refreshOrders();
     }
+    useCatalogStore.getState().load();
   });
 
   // 对应 onHide

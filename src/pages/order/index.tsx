@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, Image, Input, ScrollView } from '@tarojs/components';
 import Taro, { useRouter } from '@tarojs/taro';
 import classnames from 'classnames';
-import { getRoute } from '@/data/routes';
+import { useRoutes } from '@/store/useCatalogStore';
 import { formatSessionRest, maskPhone } from '@/utils/format';
 import { isCouponAvailable, useAppStore } from '@/store/useAppStore';
 import { payOrderFlow } from '@/services/payment';
@@ -52,7 +52,7 @@ const OrderPage: React.FC = () => {
   const router = useRouter();
   const routeId = Number(router.params.routeId || 0);
   const sessionIndex = Number(router.params.sessionIndex || 0);
-  const route = getRoute(routeId);
+  const route = useRoutes().find(item => item.id === routeId);
   const session = route?.sessions[sessionIndex];
 
   const user = useAppStore(state => state.user);

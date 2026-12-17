@@ -2,10 +2,11 @@ import React, { useState } from 'react';
 import { View, Text, Image } from '@tarojs/components';
 import Taro, { useRouter, useShareAppMessage } from '@tarojs/taro';
 import classnames from 'classnames';
-import { BOARD_MAP, getRoute } from '@/data/routes';
+import { BOARD_MAP } from '@/data/routes';
 import SessionSheet from '@/components/SessionSheet';
 import PosterSheet from '@/components/PosterSheet';
 import { useAppStore } from '@/store/useAppStore';
+import { useCatalogLoaded, useRoutes } from '@/store/useCatalogStore';
 import styles from './index.module.scss';
 
 const TABS = ['亮点', '行程', '费用', '须知'];
@@ -14,7 +15,9 @@ const DetailPage: React.FC = () => {
   const router = useRouter();
   // 小程序码扫码进入时路线 id 在 scene 参数里
   const sceneId = router.params.scene ? decodeURIComponent(router.params.scene) : '';
-  const route = getRoute(Number(router.params.id || sceneId || 0));
+  const routes = useRoutes();
+  const catalogLoaded = useCatalogLoaded();
+  const route = routes.find(item => item.id === Number(router.params.id || sceneId || 0));
   const favorites = useAppStore(state => state.favorites);
   const toggleFavorite = useAppStore(state => state.toggleFavorite);
   const [tab, setTab] = useState(0);
@@ -31,7 +34,9 @@ const DetailPage: React.FC = () => {
     return (
       <View className={styles.missing}>
         <Text className={styles.missingIcon}>🧭</Text>
-        <Text className={styles.missingText}>路线不存在或已下架</Text>
+        <Text className={styles.missingText}>
+          {catalogLoaded ? '路线不存在或已下架' : '路线加载中…'}
+        </Text>
         <View
           className={styles.missingBtn}
           onClick={() => Taro.switchTab({ url: '/pages/board/index' })}

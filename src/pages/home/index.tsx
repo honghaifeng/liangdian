@@ -1,14 +1,17 @@
 import React from 'react';
 import { View, Text, Image, Swiper, SwiperItem } from '@tarojs/components';
 import Taro from '@tarojs/taro';
-import { BOARD_LIST, HOME_ROUTES, ROUTES, toBannerImage } from '@/data/routes';
+import { BOARD_LIST, toBannerImage } from '@/data/routes';
 import RouteCard from '@/components/RouteCard';
-import type { BoardKey } from '@/types';
+import { useRoutes } from '@/store/useCatalogStore';
+import type { BoardKey, Route } from '@/types';
 import styles from './index.module.scss';
 
-const BANNERS = [ROUTES[0], ROUTES[2], ROUTES[8]];
-
 const HomePage: React.FC = () => {
+  const routes = useRoutes();
+  const banners = [routes[0], routes[2], routes[8]].filter((item): item is Route => !!item);
+  const homeRoutes = routes.slice(0, 4);
+
   const goSection = (board: BoardKey) => {
     Taro.navigateTo({ url: `/pages/section/index?board=${board}` });
   };
@@ -32,7 +35,7 @@ const HomePage: React.FC = () => {
         indicatorColor="rgba(255,255,255,0.45)"
         indicatorActiveColor="#ffffff"
       >
-        {BANNERS.map(route => (
+        {banners.map(route => (
           <SwiperItem key={route.id} onClick={() => goDetail(route.id)}>
             <View className={styles.bannerItem}>
               <Image
@@ -123,7 +126,7 @@ const HomePage: React.FC = () => {
       </View>
 
       <View className={styles.list}>
-        {HOME_ROUTES.map(route => (
+        {homeRoutes.map(route => (
           <RouteCard key={route.id} route={route} onClick={() => goDetail(route.id)} />
         ))}
       </View>
