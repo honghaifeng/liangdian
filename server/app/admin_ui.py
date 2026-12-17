@@ -133,7 +133,8 @@ tr.off td{background:#fbfbfa;color:#93a29a}
         <code>filterChips</code> 各分类筛选项 ·
         <code>trustBadges</code> 信任标签 ·
         <code>promiseTitle</code>/<code>promises</code> 报名无忧 ·
-        <code>bannerRouteIds</code> 轮播指定路线 id · <code>servicePhone</code> 客服电话
+        <code>bannerRouteIds</code> 轮播指定路线 id · <code>servicePhone</code> 客服电话 ·
+        <code>detailMode</code> 详情打开方式（<code>native</code> 原生详情页 / <code>web</code> 网页版 /r/{id}）
       </div>
     </div>
   </section>

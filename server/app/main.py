@@ -595,6 +595,48 @@ async def wxacode(route_id: int) -> Response:
     )
 
 
+_urllink_cache: dict[str, tuple[str, float]] = {}
+
+
+@app.get("/api/urllink/{route_id}")
+async def urllink(route_id: int, sessionIndex: int = 0, adults: int = 0, children: int = 0) -> dict:
+    """生成从小程序外一键打开「下单页」的 URL Link（微信内可直接拉起小程序）。"""
+    ensure_catalog_fresh()
+    if route_id not in ROUTES:
+        raise HTTPException(status_code=404, detail="路线不存在")
+    query = f"routeId={route_id}&sessionIndex={sessionIndex}"
+    if adults > 0:
+        query += f"&adults={adults}"
+    if children > 0:
+        query += f"&children={children}"
+    key = query
+    cached = _urllink_cache.get(key)
+    if cached and cached[1] > time.time():
+        return {"url": cached[0]}
+    try:
+        token = await get_wx_access_token()
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    async with httpx.AsyncClient(timeout=15) as client:
+        resp = await client.post(
+            "https://api.weixin.qq.com/wxa/generate_urllink",
+            params={"access_token": token},
+            json={
+                "path": "pages/order/index",
+                "query": query,
+                "is_expire": False,
+            },
+        )
+    data = resp.json() if "json" in resp.headers.get("Content-Type", "") else {}
+    url = (data.get("url_link") or "").strip()
+    if not url:
+        raise HTTPException(
+            status_code=502, detail=f"URL Link 生成失败：{data.get('errmsg') or resp.text[:80]}"
+        )
+    _urllink_cache[key] = (url, time.time() + 86400)
+    return {"url": url}
+
+
 @app.post("/api/auth/login")
 async def login(body: LoginIn) -> dict:
     is_wechat = bool(body.code and not body.code.startswith("mock:"))

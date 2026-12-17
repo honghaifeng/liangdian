@@ -10,7 +10,9 @@ export const openRouteDetail = (routeId: number) => {
   const mode = useCatalogStore.getState().config.detailMode;
   if (mode === 'web') {
     const url = `https://ld.fronted.love/r/${routeId}`;
-    Taro.navigateTo({ url: `/pages/webview/index?url=${encodeURIComponent(url)}` });
+    Taro.navigateTo({
+      url: `/pages/webview/index?routeId=${routeId}&url=${encodeURIComponent(url)}`
+    });
     return;
   }
   Taro.navigateTo({ url: `/pages/detail/index?id=${routeId}` });

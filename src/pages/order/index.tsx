@@ -65,10 +65,18 @@ const OrderPage: React.FC = () => {
   const maxSeats = session && session.left > 0 ? session.left : 0;
   const adultLimit = Math.max(1, Math.min(20, maxSeats));
 
-  const [adults, setAdults] = useState(() => Math.max(1, Math.min(2, maxSeats || 1)));
-  const [children, setChildren] = useState(0);
+  // 网页版详情选完团期/人数后跳转过来，带上 sessionIndex / adults / children
+  const paramAdults = Number(router.params.adults || 0);
+  const paramChildren = Number(router.params.children || 0);
+  const initialAdults = paramAdults > 0
+    ? Math.max(1, Math.min(adultLimit, paramAdults))
+    : Math.max(1, Math.min(2, maxSeats || 1));
+  const initialChildren = paramChildren > 0 ? Math.min(paramChildren, 4) : 0;
+
+  const [adults, setAdults] = useState(initialAdults);
+  const [children, setChildren] = useState(initialChildren);
   const [travelers, setTravelers] = useState<Traveler[]>(() =>
-    buildTravelers(Math.max(1, Math.min(2, maxSeats || 1)), 0, user)
+    buildTravelers(initialAdults, initialChildren, user)
   );
   const [couponChecked, setCouponChecked] = useState(true);
   const [submitting, setSubmitting] = useState(false);

@@ -239,7 +239,11 @@ APP_JS = r"""
     sheet.querySelector('.stepper-c b').textContent = state.children;
     sheet.querySelector('.sum b').textContent = '¥' + totalPrice();
     var over = left < state.adults + state.children;
-    sheet.querySelector('.paybtn').textContent = over ? '该团期余位不足' : ('微信支付 ¥' + totalPrice());
+    var jsapi = state.mode === 'jsapi';
+    sheet.querySelector('.persons-block').style.display = jsapi ? '' : 'none';
+    sheet.querySelector('.paybtn').textContent = over
+      ? '该团期余位不足'
+      : (jsapi ? ('微信支付 ¥' + totalPrice()) : '去小程序支付');
     sheet.querySelector('.paybtn').disabled = over;
   }
 
@@ -249,8 +253,9 @@ APP_JS = r"""
     sheet = null;
   }
 
-  function openSheet() {
+  function openSheet(mode) {
     if (sheet) return;
+    state.mode = mode;
     state.session = pickSession();
     state.adults = 1;
     state.children = 0;
@@ -260,7 +265,9 @@ APP_JS = r"""
     var wrap = document.createElement('div');
     wrap.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100;display:flex;align-items:flex-end;justify-content:center';
     wrap.innerHTML = '<div style="background:#fff;border-radius:14px 14px 0 0;width:100%;max-width:420px;max-height:86vh;overflow:auto;padding:16px 16px calc(16px + env(safe-area-inset-bottom))">'
-      + '<div style="display:flex;align-items:center;margin-bottom:10px"><div style="flex:1;font-size:16px;font-weight:600">选择团期与出行人</div><div class="sclose" style="font-size:20px;color:#999;padding:0 4px">×</div></div>'
+      + '<div style="display:flex;align-items:center;margin-bottom:10px"><div style="flex:1;font-size:16px;font-weight:600">'
+      + (mode === 'jsapi' ? '选择团期与出行人' : '选择团期与人数')
+      + '</div><div class="sclose" style="font-size:20px;color:#999;padding:0 4px">×</div></div>'
       + '<div style="font-size:12px;color:#86909c;margin-bottom:6px">团期</div><div class="sessions" style="display:flex;gap:8px;overflow-x:auto;padding-bottom:6px"></div>'
       + '<div style="display:flex;align-items:center;justify-content:space-between;margin-top:12px;font-size:14px">'
       + '<span>成人 <i style="font-style:normal;color:#86909c">¥' + (DATA.price || 0) + '/人</i></span>'
@@ -268,8 +275,8 @@ APP_JS = r"""
       + '<div style="display:flex;align-items:center;justify-content:space-between;margin-top:10px;font-size:14px">'
       + '<span>儿童 <i style="font-style:normal;color:#86909c">¥' + (DATA.childPrice || DATA.price || 0) + '/人</i></span>'
       + '<span class="stepper-c" style="display:flex;align-items:center;gap:12px"><i class="minus" style="font-style:normal;font-size:20px;width:24px;text-align:center">−</i><b>0</b><i class="plus" style="font-style:normal;font-size:20px;width:24px;text-align:center">＋</i></span></div>'
-      + '<div style="font-size:12px;color:#86909c;margin:14px 0 6px">出行人（与身份证一致）</div>'
-      + '<div class="persons"></div>'
+      + '<div class="persons-block"><div style="font-size:12px;color:#86909c;margin:14px 0 6px">出行人（与身份证一致）</div>'
+      + '<div class="persons"></div></div>'
       + '<div style="display:flex;align-items:center;margin-top:16px"><div class="sum" style="flex:1;font-size:13px;color:#86909c">合计 <b style="font-size:20px;color:#e60012">¥0</b></div>'
       + '<button class="paybtn" style="background:#e60012;color:#fff;border:0;border-radius:6px;font-size:15px;font-weight:500;padding:11px 22px">微信支付</button></div>'
       + '<div style="font-size:11px;color:#a9adb5;line-height:1.7;margin-top:8px">支付即视为同意退改规则；订单 30 分钟内未支付将自动关闭。</div>'
@@ -307,6 +314,7 @@ APP_JS = r"""
 
   function submit() {
     readInputs();
+    if (state.mode !== 'jsapi') return gotoMiniProgram();
     var list = personRows();
     var travelers = [];
     for (var i = 0; i < list.length; i++) {
@@ -333,6 +341,37 @@ APP_JS = r"""
       });
   }
 
+  // 网页只负责选团期与人数，支付回到小程序内用真实微信支付完成
+  function gotoMiniProgram() {
+    var query = 'routeId=' + encodeURIComponent(DATA.id)
+      + '&sessionIndex=' + state.session
+      + '&adults=' + state.adults
+      + '&children=' + state.children;
+    if (state.mode === 'mini') {
+      closeSheet();
+      wx.miniProgram.navigateTo({ url: '/pages/order/index?' + query });
+      return;
+    }
+    var btn = sheet && sheet.querySelector('.paybtn');
+    if (btn) { btn.disabled = true; btn.textContent = '正在打开小程序…'; }
+    fetch('/api/urllink/' + encodeURIComponent(DATA.id) + '?sessionIndex=' + state.session
+      + '&adults=' + state.adults + '&children=' + state.children, {
+      credentials: 'same-origin'
+    })
+      .then(function (r) {
+        return r.json().then(function (j) {
+          if (!r.ok || !j.url) throw new Error((j && j.detail) || '生成小程序链接失败');
+          return j.url;
+        });
+      })
+      .then(function (url) { location.href = url; })
+      .catch(function (err) {
+        if (btn) { btn.disabled = false; btn.textContent = '去小程序支付'; }
+        toast(err.message || '打开小程序失败');
+        showQrcode();
+      });
+  }
+
   function startPay(order, payParams) {
     function go() {
       WeixinJSBridge.invoke('getBrandWCPayRequest', payParams, function (res) {
@@ -353,23 +392,22 @@ APP_JS = r"""
 
   document.querySelectorAll('.js-buy').forEach(function (btn) {
     btn.addEventListener('click', function () {
-      if (IS_MINI) {
-        // 小程序 web-view 内：跳回小程序原生下单页，使用小程序支付
-        if (window.wx && wx.miniProgram && wx.miniProgram.navigateTo) {
-          wx.miniProgram.navigateTo({ url: '/pages/order/index?routeId=' + DATA.id });
-          return;
-        }
+      // 小程序 web-view 内：选完团期直接跳小程序原生下单页，用 Taro.requestPayment 真实支付
+      if (IS_MINI && window.wx && wx.miniProgram && wx.miniProgram.navigateTo) {
+        return openSheet('mini');
       }
       if (!/MicroMessenger/i.test(navigator.userAgent)) return showQrcode();
       fetch('/api/h5/session', { credentials: 'same-origin' })
         .then(function (r) { return r.json(); })
         .then(function (s) {
-          if (!s.mpEnabled) return showQrcode();
-          if (!s.loggedIn) {
+          // 已配置公众号 JSAPI：网页内直接拉起收银台
+          if (s.mpEnabled && s.loggedIn) return openSheet('jsapi');
+          if (s.mpEnabled && !s.loggedIn) {
             location.href = '/api/h5/oauth?next=' + encodeURIComponent(location.pathname);
             return;
           }
-          openSheet();
+          // 未配置公众号：微信内用 URL Link 一键打开小程序下单页
+          openSheet('link');
         })
         .catch(function () { toast('网络异常，请稍后重试'); });
     });
