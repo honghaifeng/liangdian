@@ -6,7 +6,7 @@ import { CATEGORY_MAP } from '@/data/routes';
 import SessionSheet from '@/components/SessionSheet';
 import PosterSheet from '@/components/PosterSheet';
 import { useAppStore } from '@/store/useAppStore';
-import { useCatalogLoaded, useCategories, useRoutes } from '@/store/useCatalogStore';
+import { useCatalogLoaded, useCategories, useAppConfig, useRoutes } from '@/store/useCatalogStore';
 import styles from './index.module.scss';
 
 const TABS = ['亮点', '行程', '费用', '须知'];
@@ -17,6 +17,7 @@ const DetailPage: React.FC = () => {
   const sceneId = router.params.scene ? decodeURIComponent(router.params.scene) : '';
   const routes = useRoutes();
   const categories = useCategories();
+  const config = useAppConfig();
   const catalogLoaded = useCatalogLoaded();
   const route = routes.find(item => item.id === Number(router.params.id || sceneId || 0));
   const favorites = useAppStore(state => state.favorites);
@@ -145,18 +146,12 @@ const DetailPage: React.FC = () => {
 
       <View className={styles.safeCard}>
         <Text className={styles.safeTitle}>🛡 报名无忧</Text>
-        <View className={styles.safeRow}>
-          <Text className={styles.safeDot}>✔</Text>
-          <Text>不成团全额退款，并赔付高铁票损失</Text>
-        </View>
-        <View className={styles.safeRow}>
-          <Text className={styles.safeDot}>✔</Text>
-          <Text>出发前 7 天可无损改期一次</Text>
-        </View>
-        <View className={styles.safeRow}>
-          <Text className={styles.safeDot}>✔</Text>
-          <Text>全款支付，微信支付安全保障</Text>
-        </View>
+        {config.promises.map(item => (
+          <View key={item} className={styles.safeRow}>
+            <Text className={styles.safeDot}>✔</Text>
+            <Text>{item}</Text>
+          </View>
+        ))}
       </View>
 
       <View className={styles.tabs}>

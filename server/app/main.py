@@ -31,17 +31,66 @@ ROUTES_PATH = DATA_DIR / "routes.json"
 CATEGORIES_PATH = DATA_DIR / "categories.json"
 BACKUP_DIR = DATA_DIR / "backups"
 
-# 首页五个分类入口的出厂配置；工作台可改名，key 保持不变以便前端稳定取值
+# 首页分类入口的出厂配置；运营可在数据库/工作台调整名称与图标，key 保持不变以便前端稳定取值
 DEFAULT_CATEGORIES = [
-    {"key": "weekend", "name": "超级周末"},
-    {"key": "hiking", "name": "山野徒步"},
-    {"key": "smallgroup", "name": "小团出行"},
-    {"key": "domestic", "name": "国内旅行"},
-    {"key": "winter", "name": "精选冬景"},
+    {
+        "key": "weekend",
+        "name": "超级周末",
+        "icon": "🌙",
+        "color": "#FF6B35",
+        "bg": "#FFF0E9",
+        "note": "2-3天 · 不用请假 · 周五晚上出发，周一照常上班",
+    },
+    {
+        "key": "hiking",
+        "name": "山野徒步",
+        "icon": "🥾",
+        "color": "#1AAD6E",
+        "bg": "#EAF7F0",
+        "note": "体能分级 · 里程爬升透明 · 小团出发",
+    },
+    {
+        "key": "smallgroup",
+        "name": "小团出行",
+        "icon": "🤝",
+        "color": "#0EA5E9",
+        "bg": "#E8F5FE",
+        "note": "中文领队全程 · 行程节奏自由 · 深度慢玩",
+    },
+    {
+        "key": "domestic",
+        "name": "国内旅行",
+        "icon": "🏔",
+        "color": "#8B5CF6",
+        "bg": "#F1EAFF",
+        "note": "云南 / 新疆 / 四川 / 西藏，深度长线慢慢走",
+    },
+    {
+        "key": "winter",
+        "name": "精选冬景",
+        "icon": "❄️",
+        "color": "#2563EB",
+        "bg": "#EAF1FF",
+        "note": "雪国 · 冰湖 · 温泉，冬季限定精选路线",
+    },
 ]
+
+# 小程序端展示文案的出厂配置，可在数据库 app_config 表里覆盖，改完无需发版
+DEFAULT_CONFIG = {
+    "servicePhone": "13914501327",
+    "servicePhoneTime": "9:00-21:00",
+    "trustBadges": ["100%原创路线", "安全保障", "不成团赔付"],
+    "promises": [
+        "不成团全额退款，并赔付高铁票损失",
+        "出发前 7 天可无损改期一次",
+        "全款支付，微信支付安全保障",
+    ],
+    "bannerRouteIds": [],
+}
 
 ROUTES: dict[int, dict] = {}
 CATEGORIES: list[dict] = []
+APP_CONFIG: dict = dict(DEFAULT_CONFIG)
 
 
 def _read_json(path: Path, default):
@@ -51,20 +100,162 @@ def _read_json(path: Path, default):
         return default
 
 
-def reload_catalog() -> None:
-    """把 routes.json / categories.json 重新读入内存；工作台保存后即时生效。"""
-    items = _read_json(ROUTES_PATH, [])
-    ROUTES.clear()
-    for idx, item in enumerate(items):
-        item.setdefault("sort", idx * 10)
-        item.setdefault("published", True)
-        ROUTES[int(item["id"])] = item
+def _seed_catalog(conn) -> None:
+    """首次启动把 JSON 种子导入数据库；此后数据库即唯一数据源。"""
+    if conn.execute("SELECT COUNT(*) AS c FROM catalog_routes").fetchone()["c"] == 0:
+        items = _read_json(ROUTES_PATH, [])
+        for idx, item in enumerate(items):
+            conn.execute(
+                "INSERT OR REPLACE INTO catalog_routes (id,payload,sort,published,category,updated_at)"
+                " VALUES (?,?,?,?,?,?)",
+                (
+                    int(item["id"]),
+                    json.dumps(item, ensure_ascii=False),
+                    int(item.get("sort", idx * 10)),
+                    1 if item.get("published", True) else 0,
+                    str(item.get("category", "")),
+                    now_ms(),
+                ),
+            )
+    if conn.execute("SELECT COUNT(*) AS c FROM catalog_categories").fetchone()["c"] == 0:
+        saved = {c.get("key"): c for c in _read_json(CATEGORIES_PATH, []) if c.get("key")}
+        for idx, base in enumerate(DEFAULT_CATEGORIES):
+            item = {**base, **{k: v for k, v in saved.get(base["key"], {}).items() if v}}
+            conn.execute(
+                "INSERT OR REPLACE INTO catalog_categories (key,name,icon,color,bg,note,sort)"
+                " VALUES (?,?,?,?,?,?,?)",
+                (
+                    item["key"],
+                    item.get("name", base["name"]),
+                    item.get("icon", base["icon"]),
+                    item.get("color", base["color"]),
+                    item.get("bg", base["bg"]),
+                    item.get("note", base["note"]),
+                    idx,
+                ),
+            )
 
-    cats = _read_json(CATEGORIES_PATH, DEFAULT_CATEGORIES)
+
+def reload_catalog() -> None:
+    """从数据库重新加载路线、分类与展示配置；改库后调用即可即时生效。"""
+    ROUTES.clear()
     CATEGORIES.clear()
-    CATEGORIES.extend(cats or DEFAULT_CATEGORIES)
-    if not CATEGORIES_PATH.exists():
-        CATEGORIES_PATH.write_text(json.dumps(CATEGORIES, ensure_ascii=False, indent=2), "utf-8")
+    APP_CONFIG.clear()
+    APP_CONFIG.update(DEFAULT_CONFIG)
+    with get_conn() as conn:
+        _seed_catalog(conn)
+        for row in conn.execute(
+            "SELECT id,payload,sort,published,category FROM catalog_routes ORDER BY sort, id"
+        ):
+            try:
+                item = json.loads(row["payload"])
+            except json.JSONDecodeError:
+                continue
+            item["id"] = int(row["id"])
+            item["sort"] = int(row["sort"])
+            item["published"] = bool(row["published"])
+            item["category"] = row["category"]
+            ROUTES[int(item["id"])] = item
+
+        for row in conn.execute(
+            "SELECT key,name,icon,color,bg,note FROM catalog_categories ORDER BY sort, key"
+        ):
+            CATEGORIES.append(
+                {
+                    "key": row["key"],
+                    "name": row["name"],
+                    "icon": row["icon"],
+                    "color": row["color"],
+                    "bg": row["bg"],
+                    "note": row["note"],
+                }
+            )
+
+        for row in conn.execute("SELECT key,value FROM app_config"):
+            try:
+                APP_CONFIG[row["key"]] = json.loads(row["value"])
+            except json.JSONDecodeError:
+                APP_CONFIG[row["key"]] = row["value"]
+    _catalog_loaded_at["ts"] = time.time()
+
+
+# 直接改数据库后无需重启：接口命中时若缓存超过该秒数即自动重新加载
+CATALOG_TTL = 2.0
+_catalog_loaded_at = {"ts": 0.0}
+
+
+def ensure_catalog_fresh() -> None:
+    if time.time() - _catalog_loaded_at["ts"] > CATALOG_TTL:
+        reload_catalog()
+
+
+def _save_routes(items: list[dict]) -> None:
+    """整表覆盖写回数据库，同时把改动前快照留档到 data/backups。"""
+    if ROUTES_PATH.exists():
+        _backup_file(ROUTES_PATH, "routes")
+    ROUTES_PATH.write_text(json.dumps(items, ensure_ascii=False, indent=2), "utf-8")
+    ids = [int(item["id"]) for item in items]
+    with get_conn() as conn:
+        if ids:
+            conn.execute(
+                f"DELETE FROM catalog_routes WHERE id NOT IN ({','.join('?' * len(ids))})", ids
+            )
+        else:
+            conn.execute("DELETE FROM catalog_routes")
+        for idx, item in enumerate(items):
+            conn.execute(
+                "INSERT OR REPLACE INTO catalog_routes (id,payload,sort,published,category,updated_at)"
+                " VALUES (?,?,?,?,?,?)",
+                (
+                    int(item["id"]),
+                    json.dumps(item, ensure_ascii=False),
+                    int(item.get("sort", idx * 10)),
+                    1 if item.get("published", True) else 0,
+                    str(item.get("category", "")),
+                    now_ms(),
+                ),
+            )
+    reload_catalog()
+
+
+def save_categories(items: list[dict]) -> None:
+    """保存分类；只传 key/name 时保留原有图标与配色。"""
+    known = {c["key"]: c for c in CATEGORIES}
+    with get_conn() as conn:
+        conn.execute("DELETE FROM catalog_categories")
+        for idx, item in enumerate(items):
+            base = known.get(item["key"]) or next(
+                (c for c in DEFAULT_CATEGORIES if c["key"] == item["key"]), DEFAULT_CATEGORIES[0]
+            )
+            conn.execute(
+                "INSERT OR REPLACE INTO catalog_categories (key,name,icon,color,bg,note,sort)"
+                " VALUES (?,?,?,?,?,?,?)",
+                (
+                    item["key"],
+                    item.get("name") or base.get("name", ""),
+                    item.get("icon") or base.get("icon", ""),
+                    item.get("color") or base.get("color", ""),
+                    item.get("bg") or base.get("bg", ""),
+                    item.get("note") or base.get("note", ""),
+                    idx,
+                ),
+            )
+    reload_catalog()
+
+
+def save_config(patch: dict) -> dict:
+    """只写入允许运营调整的展示配置项。"""
+    allowed = set(DEFAULT_CONFIG)
+    with get_conn() as conn:
+        for key, value in patch.items():
+            if key not in allowed:
+                continue
+            conn.execute(
+                "INSERT OR REPLACE INTO app_config (key,value) VALUES (?,?)",
+                (key, json.dumps(value, ensure_ascii=False)),
+            )
+    reload_catalog()
+    return dict(APP_CONFIG)
 
 
 def _backup_file(path: Path, tag: str) -> None:
@@ -76,20 +267,9 @@ def _backup_file(path: Path, tag: str) -> None:
         old.unlink(missing_ok=True)
 
 
-def _save_routes(items: list[dict]) -> None:
-    _backup_file(ROUTES_PATH, "routes")
-    tmp = ROUTES_PATH.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(items, ensure_ascii=False, indent=2), "utf-8")
-    os.replace(tmp, ROUTES_PATH)
-    reload_catalog()
-
-
 def _sorted_routes(only_published: bool = False) -> list[dict]:
     items = [r for r in ROUTES.values() if not only_published or r.get("published", True)]
     return sorted(items, key=lambda r: (r.get("sort", 0), int(r["id"])))
-
-
-reload_catalog()
 
 WX_APPID = os.getenv("WX_APPID", "")
 WX_SECRET = os.getenv("WX_SECRET", "")
@@ -129,6 +309,7 @@ app.add_middleware(
 @app.on_event("startup")
 def on_startup() -> None:
     init_db()
+    reload_catalog()
 
 
 class LoginIn(BaseModel):
@@ -207,6 +388,10 @@ class PublishIn(BaseModel):
 class CategoryIn(BaseModel):
     key: str = Field(min_length=1, max_length=30)
     name: str = Field(min_length=1, max_length=20)
+    icon: str = Field(default="", max_length=8)
+    color: str = Field(default="", max_length=20)
+    bg: str = Field(default="", max_length=20)
+    note: str = Field(default="", max_length=100)
 
 
 def now_ms() -> int:
@@ -327,6 +512,7 @@ async def get_wx_access_token() -> str:
 @app.get("/api/wxacode/{route_id}")
 async def wxacode(route_id: int) -> Response:
     """生成路线详情页的真实小程序码，供分享海报使用。"""
+    ensure_catalog_fresh()
     if route_id not in ROUTES:
         raise HTTPException(status_code=404, detail="路线不存在")
     try:
@@ -429,6 +615,7 @@ def update_me(body: ProfileIn, openid: str = Depends(current_openid)) -> dict:
 
 @app.get("/api/routes")
 def list_routes(category: str | None = None) -> list[dict]:
+    ensure_catalog_fresh()
     items = _sorted_routes(only_published=True)
     if category:
         items = [r for r in items if r.get("category") == category]
@@ -437,7 +624,15 @@ def list_routes(category: str | None = None) -> list[dict]:
 
 @app.get("/api/categories")
 def list_categories() -> list[dict]:
-    return [{"key": c["key"], "name": c["name"]} for c in CATEGORIES]
+    ensure_catalog_fresh()
+    return CATEGORIES
+
+
+@app.get("/api/app-config")
+def app_config() -> dict:
+    """小程序端展示文案与配置，改库即时生效，无需重新发版。"""
+    ensure_catalog_fresh()
+    return APP_CONFIG
 
 
 @app.get("/api/favorites")
@@ -536,6 +731,7 @@ def list_orders(
 
 @app.post("/api/orders")
 def create_order(body: OrderIn, openid: str = Depends(current_openid)) -> dict:
+    ensure_catalog_fresh()
     route = ROUTES.get(body.routeId)
     if not route:
         raise HTTPException(status_code=404, detail="路线不存在")
@@ -983,13 +1179,18 @@ def admin_categories(_: None = Depends(require_admin)) -> list[dict]:
 
 @app.put("/admin/api/categories")
 def admin_save_categories(body: list[CategoryIn], _: None = Depends(require_admin)) -> list[dict]:
-    payload = [c.model_dump() for c in body]
-    _backup_file(CATEGORIES_PATH, "categories")
-    tmp = CATEGORIES_PATH.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2), "utf-8")
-    os.replace(tmp, CATEGORIES_PATH)
-    reload_catalog()
+    save_categories([c.model_dump() for c in body])
     return CATEGORIES
+
+
+@app.get("/admin/api/config")
+def admin_get_config(_: None = Depends(require_admin)) -> dict:
+    return APP_CONFIG
+
+
+@app.put("/admin/api/config")
+def admin_save_config(body: dict, _: None = Depends(require_admin)) -> dict:
+    return save_config(body)
 
 
 @app.get("/admin/orders.csv")

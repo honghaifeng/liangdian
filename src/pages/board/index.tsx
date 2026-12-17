@@ -16,10 +16,11 @@ const BoardPage: React.FC = () => {
   const categories = useCategories();
 
   const list = board === 'all' ? routes : routes.filter(item => item.category === board);
+  const current = board === 'all' ? null : categories.find(item => item.key === board);
   const note =
     board === 'all'
       ? `${categories.length} 大板块 · ${routes.length} 条原创路线`
-      : CATEGORY_MAP[board].note;
+      : current?.note || CATEGORY_MAP[board].note;
 
   const goDetail = (id: number) => {
     Taro.navigateTo({ url: `/pages/detail/index?id=${id}` });
@@ -44,14 +45,14 @@ const BoardPage: React.FC = () => {
             className={classnames(styles.chip, board === item.key && styles.chipOn)}
             onClick={() => setBoard(item.key)}
           >
-            {CATEGORY_MAP[item.key].icon} {item.name}
+            {item.icon} {item.name}
           </View>
         ))}
       </View>
 
       <View className={styles.head}>
         <Text className={styles.headTitle}>
-          {board === 'all' ? '全部路线' : CATEGORY_MAP[board].name}
+          {board === 'all' ? '全部路线' : current?.name || CATEGORY_MAP[board].name}
         </Text>
         <Text className={styles.headSub}>共 {list.length} 条 · 按最近团期排序</Text>
       </View>

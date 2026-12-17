@@ -1,16 +1,21 @@
 import React from 'react';
 import { View, Text, Image, Swiper, SwiperItem } from '@tarojs/components';
 import Taro from '@tarojs/taro';
-import { CATEGORY_MAP, toBannerImage } from '@/data/routes';
+import { toBannerImage } from '@/data/routes';
 import RouteCard from '@/components/RouteCard';
-import { useCategories, useRoutes } from '@/store/useCatalogStore';
+import { useAppConfig, useCategories, useRoutes } from '@/store/useCatalogStore';
 import type { BoardKey, Route } from '@/types';
 import styles from './index.module.scss';
 
 const HomePage: React.FC = () => {
   const routes = useRoutes();
   const categories = useCategories();
-  const banners = [routes[0], routes[2], routes[8]].filter((item): item is Route => !!item);
+  const config = useAppConfig();
+  // 轮播优先用服务端配置的路线 id，未配置时取前 3 条在售路线
+  const pinned = config.bannerRouteIds
+    .map(id => routes.find(item => item.id === id))
+    .filter((item): item is Route => !!item);
+  const banners = (pinned.length ? pinned : routes.slice(0, 3)).slice(0, 5);
   const homeRoutes = routes.slice(0, 4);
 
   const goSection = (board: BoardKey) => {
@@ -57,7 +62,7 @@ const HomePage: React.FC = () => {
       </Swiper>
 
       <View className={styles.trust}>
-        {['100%原创路线', '安全保障', '不成团赔付'].map(item => (
+        {config.trustBadges.map(item => (
           <View key={item} className={styles.trustItem}>
             <Text className={styles.trustTick}>✔</Text>
             <Text className={styles.trustLabel}>{item}</Text>
@@ -66,21 +71,18 @@ const HomePage: React.FC = () => {
       </View>
 
       <View className={styles.king}>
-        {categories.map(cat => {
-          const meta = CATEGORY_MAP[cat.key];
-          return (
-            <View
-              key={cat.key}
-              className={styles.kingItem}
-              onClick={() => goSection(cat.key)}
-            >
-              <View className={styles.kingCircle} style={{ background: meta.bg }}>
-                <Text className={styles.kingIcon}>{meta.icon}</Text>
-              </View>
-              <Text className={styles.kingLabel}>{cat.name}</Text>
+        {categories.map(cat => (
+          <View
+            key={cat.key}
+            className={styles.kingItem}
+            onClick={() => goSection(cat.key)}
+          >
+            <View className={styles.kingCircle} style={{ background: cat.bg }}>
+              <Text className={styles.kingIcon}>{cat.icon}</Text>
             </View>
-          );
-        })}
+            <Text className={styles.kingLabel}>{cat.name}</Text>
+          </View>
+        ))}
       </View>
 
       <View className={styles.market}>

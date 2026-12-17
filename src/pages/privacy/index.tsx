@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text } from '@tarojs/components';
+import { useAppConfig } from '@/store/useCatalogStore';
 import styles from './index.module.scss';
 
 const SECTIONS: { title: string; paras: string[] }[] = [
@@ -62,32 +63,39 @@ const SECTIONS: { title: string; paras: string[] }[] = [
     paras: [
       '本政策更新后会在小程序内公示，重大变更会以显著方式提示。',
       '运营主体：上海亮点国际旅行社',
-      '客服热线：13914501327（服务时间 9:00-21:00）',
       '更新日期：2026 年 12 月 1 日'
     ]
   }
 ];
 
-const PrivacyPage: React.FC = () => (
-  <View className={styles.page}>
-    <View className={styles.header}>
-      <Text className={styles.title}>隐私政策</Text>
-      <Text className={styles.subtitle}>我们如何收集、使用和保护你的个人信息</Text>
+const PrivacyPage: React.FC = () => {
+  const config = useAppConfig();
+  const hotline = `客服热线：${config.servicePhone}（服务时间 ${config.servicePhoneTime}）`;
+
+  return (
+    <View className={styles.page}>
+      <View className={styles.header}>
+        <Text className={styles.title}>隐私政策</Text>
+        <Text className={styles.subtitle}>我们如何收集、使用和保护你的个人信息</Text>
+      </View>
+      <View className={styles.card}>
+        {SECTIONS.map(section => (
+          <View className={styles.section} key={section.title}>
+            <Text className={styles.sectionTitle}>{section.title}</Text>
+            {(section.title.includes('联系我们')
+              ? [...section.paras.slice(0, 2), hotline, ...section.paras.slice(2)]
+              : section.paras
+            ).map(para => (
+              <Text className={styles.para} key={para}>
+                {para}
+              </Text>
+            ))}
+          </View>
+        ))}
+      </View>
+      <Text className={styles.footer}>上海亮点国际旅行社 · 让周末值得期待</Text>
     </View>
-    <View className={styles.card}>
-      {SECTIONS.map(section => (
-        <View className={styles.section} key={section.title}>
-          <Text className={styles.sectionTitle}>{section.title}</Text>
-          {section.paras.map(para => (
-            <Text className={styles.para} key={para}>
-              {para}
-            </Text>
-          ))}
-        </View>
-      ))}
-    </View>
-    <Text className={styles.footer}>上海亮点国际旅行社 · 让周末值得期待</Text>
-  </View>
-);
+  );
+};
 
 export default PrivacyPage;

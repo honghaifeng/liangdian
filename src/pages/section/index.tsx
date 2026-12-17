@@ -21,9 +21,9 @@ const SectionPage: React.FC = () => {
   const router = useRouter();
   const param = router.params.board as BoardKey | undefined;
   const board: BoardKey = param && CATEGORY_MAP[param] ? param : 'weekend';
-  const meta = CATEGORY_MAP[board];
   const routes = useRoutes();
   const categories = useCategories();
+  const meta = categories.find(item => item.key === board) || CATEGORY_MAP[board];
   const [selected, setSelected] = useState<string[]>([]);
 
   useEffect(() => {

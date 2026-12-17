@@ -79,7 +79,26 @@ export const fetchMe = () => request<UserInfo>('/me');
 /** 服务端路线为宽松结构（管理台字段），由 catalog store 统一归一化为 Route */
 export const fetchRoutes = () => request<Array<Record<string, unknown>>>('/routes');
 
-export const fetchCategories = () => request<Array<{ key: string; name: string }>>('/categories');
+export interface CategoryPayload {
+  key: string;
+  name: string;
+  icon?: string;
+  color?: string;
+  bg?: string;
+  note?: string;
+}
+
+export interface AppConfigPayload {
+  servicePhone?: string;
+  servicePhoneTime?: string;
+  trustBadges?: string[];
+  promises?: string[];
+  bannerRouteIds?: number[];
+}
+
+export const fetchCategories = () => request<CategoryPayload[]>('/categories');
+
+export const fetchAppConfig = () => request<AppConfigPayload>('/app-config');
 
 export const updateProfile = (payload: { nickname?: string; avatar?: string }) =>
   request<UserInfo>('/me', { method: 'PUT', data: payload });

@@ -1,14 +1,79 @@
 import { create } from 'zustand';
+import Taro from '@tarojs/taro';
 import type { BoardKey, LevelType, Route, RouteSession } from '@/types';
-import { CATEGORY_LIST, ROUTES as LOCAL_ROUTES } from '@/data/routes';
+import { CATEGORY_LIST, CATEGORY_MAP, ROUTES as LOCAL_ROUTES } from '@/data/routes';
 import * as api from '@/services/api';
 
 export interface CategoryItem {
   key: BoardKey;
   name: string;
+  icon: string;
+  color: string;
+  bg: string;
+  note: string;
+}
+
+export interface AppConfig {
+  servicePhone: string;
+  servicePhoneTime: string;
+  trustBadges: string[];
+  promises: string[];
+  bannerRouteIds: number[];
 }
 
 const BOARD_KEYS: BoardKey[] = CATEGORY_LIST.map(item => item.key);
+
+const LOCAL_CATEGORIES: CategoryItem[] = CATEGORY_LIST.map(item => ({
+  key: item.key,
+  name: item.name,
+  icon: item.icon,
+  color: item.color,
+  bg: item.bg,
+  note: item.note
+}));
+
+const LOCAL_CONFIG: AppConfig = {
+  servicePhone: '13914501327',
+  servicePhoneTime: '9:00-21:00',
+  trustBadges: ['100%原创路线', '安全保障', '不成团赔付'],
+  promises: [
+    '不成团全额退款，并赔付高铁票损失',
+    '出发前 7 天可无损改期一次',
+    '全款支付，微信支付安全保障'
+  ],
+  bannerRouteIds: []
+};
+
+/** 服务端数据缓存的有效期：超过后下次进入小程序自动静默刷新 */
+const CACHE_TTL = 60 * 1000;
+
+/** 本地持久化上一次成功拉取的真实数据，冷启动网络异常时先顶上 */
+const STORAGE_KEY = 'catalog_cache_v1';
+
+interface CacheShape {
+  routes: Route[];
+  categories: CategoryItem[];
+  config: AppConfig;
+  loadedAt: number;
+}
+
+const readCache = (): CacheShape | null => {
+  try {
+    const raw = Taro.getStorageSync(STORAGE_KEY);
+    if (!raw || typeof raw !== 'object' || !Array.isArray((raw as CacheShape).routes)) return null;
+    return raw as CacheShape;
+  } catch {
+    return null;
+  }
+};
+
+const writeCache = (data: CacheShape) => {
+  try {
+    Taro.setStorageSync(STORAGE_KEY, data);
+  } catch {
+    // 存储失败不影响主流程
+  }
+};
 
 const LEVEL_TYPE_MAP: Record<string, LevelType> = {
   轻奢: 'lux',
@@ -81,47 +146,91 @@ const normalizeRoute = (raw: Record<string, any>): Route => {
   };
 };
 
+const normalizeCategories = (items: api.CategoryPayload[]): CategoryItem[] =>
+  items
+    .map(item => {
+      const key = toBoardKey(item.key);
+      const base = CATEGORY_MAP[key];
+      return {
+        key,
+        name: String(item.name || base.name),
+        icon: String(item.icon || base.icon),
+        color: String(item.color || base.color),
+        bg: String(item.bg || base.bg),
+        note: String(item.note || base.note)
+      };
+    })
+    .filter((item, idx, arr) => arr.findIndex(x => x.key === item.key) === idx);
+
 interface CatalogState {
   routes: Route[];
   categories: CategoryItem[];
+  config: AppConfig;
   loaded: boolean;
-  load: () => Promise<void>;
+  loadedAt: number;
+  load: (force?: boolean) => Promise<void>;
 }
 
 let pending: Promise<void> | null = null;
 
+const cached = readCache();
+
 export const useCatalogStore = create<CatalogState>()((set, get) => ({
-  // 本地数据兜底：拉取失败或未返回前先渲染本地路线，成功后替换为服务端数据
-  routes: LOCAL_ROUTES,
-  categories: CATEGORY_LIST.map(item => ({ key: item.key, name: item.name })),
+  // 初始值优先用上次成功拉取的真实数据，其次本地占位
+  routes: cached?.routes?.length ? cached.routes : LOCAL_ROUTES,
+  categories: cached?.categories?.length ? cached.categories : LOCAL_CATEGORIES,
+  config: cached?.config ? { ...LOCAL_CONFIG, ...cached.config } : LOCAL_CONFIG,
   loaded: false,
-  load: async () => {
-    if (get().loaded) return;
-    if (!pending) {
-      pending = Promise.all([
-        api
-          .fetchRoutes()
-          .then(items => set({ routes: items.map(normalizeRoute) }))
-          .catch(error => {
-            console.info('[Store] 路线拉取失败，使用本地数据', error);
-          }),
-        api
-          .fetchCategories()
-          .then(items => {
-            const cats = items
-              .map(item => ({ key: toBoardKey(item.key), name: String(item.name || '') }))
-              .filter((item, idx, arr) => item.name && arr.findIndex(x => x.key === item.key) === idx);
-            if (cats.length === BOARD_KEYS.length) set({ categories: cats });
+  loadedAt: cached?.loadedAt || 0,
+  load: async (force = false) => {
+    const { loaded, loadedAt } = get();
+    if (loaded && !force && Date.now() - loadedAt < CACHE_TTL) return;
+    if (pending) return pending;
+    pending = Promise.all([
+      api
+        .fetchRoutes()
+        .then(items => set({ routes: items.map(normalizeRoute) }))
+        .catch(error => {
+          console.info('[Store] 路线拉取失败，沿用缓存', error);
+        }),
+      api
+        .fetchCategories()
+        .then(items => {
+          if (items.length) set({ categories: normalizeCategories(items) });
+        })
+        .catch(error => {
+          console.info('[Store] 分类拉取失败，沿用缓存', error);
+        }),
+      api
+        .fetchAppConfig()
+        .then(cfg =>
+          set({
+            config: {
+              ...LOCAL_CONFIG,
+              ...cfg,
+              trustBadges: strList(cfg.trustBadges, LOCAL_CONFIG.trustBadges),
+              promises: strList(cfg.promises, LOCAL_CONFIG.promises),
+              bannerRouteIds: Array.isArray(cfg.bannerRouteIds) ? cfg.bannerRouteIds : []
+            }
           })
-          .catch(error => {
-            console.info('[Store] 分类拉取失败，使用本地分类', error);
-          })
-      ])
-        .then(() => set({ loaded: true }))
-        .finally(() => {
-          pending = null;
+        )
+        .catch(error => {
+          console.info('[Store] 配置拉取失败，沿用缓存', error);
+        })
+    ])
+      .then(() => {
+        const state = get();
+        set({ loaded: true, loadedAt: Date.now() });
+        writeCache({
+          routes: state.routes,
+          categories: state.categories,
+          config: state.config,
+          loadedAt: Date.now()
         });
-    }
+      })
+      .finally(() => {
+        pending = null;
+      });
     return pending;
   }
 }));
@@ -129,5 +238,7 @@ export const useCatalogStore = create<CatalogState>()((set, get) => ({
 export const useRoutes = () => useCatalogStore(state => state.routes);
 
 export const useCategories = () => useCatalogStore(state => state.categories);
+
+export const useAppConfig = () => useCatalogStore(state => state.config);
 
 export const useCatalogLoaded = () => useCatalogStore(state => state.loaded);
