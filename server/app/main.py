@@ -113,8 +113,6 @@ DEFAULT_CONFIG = {
         },
     ],
     "detailTabs": ["亮点", "行程", "费用", "须知"],
-    # native=小程序原生详情页；web=/r/{id} 网页版详情（需先在微信后台配置业务域名）
-    "detailMode": "native",
     "filterChips": {
         "weekend": ["本周", "下周", "2天", "3天"],
         "hiking": ["1-2星", "3星+", "露营"],
@@ -416,7 +414,7 @@ class RouteIn(BaseModel):
     duration: str = Field(default="", max_length=30)
     sort: int = Field(default=0, ge=0, le=100000)
     published: bool = True
-    # 单条路线的详情打开方式：留空=跟随 app_config.detailMode；native=原生详情；web=网页版 /r/{id}
+    # 详情页样式：留空=小程序原生详情；web=网页版 /r/{id}（需先在微信后台配置业务域名）
     detailMode: str = Field(default="", max_length=10)
     sessions: list[SessionIn] = Field(min_length=1)
     slogan: str = Field(default="", max_length=120)

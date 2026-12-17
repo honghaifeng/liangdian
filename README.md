@@ -359,7 +359,7 @@ location /admin {
 
 ### 网页版路线详情（`/r/{id}`）与公众号支付
 
-`/r/{id}` 由独立进程 `server/page/page.py` 提供（systemd `liangdian-page`，监听 127.0.0.1:8790，nginx `location /r/` 反代），纯标准库直读同一份 SQLite。它的报名按钮按运行环境分三种走法：
+`/r/{id}` 由独立进程 `server/page/page.py` 提供（systemd `liangdian-page`，监听 127.0.0.1:8790，nginx `location /r/` 反代），纯标准库直读同一份 SQLite。是否用网页版详情由运营在管理后台**逐条路线**勾选「用网页版详情页」，默认走小程序原生详情。它的报名按钮按运行环境分三种走法：
 
 | 打开环境 | 行为 |
 | --- | --- |

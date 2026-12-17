@@ -42,8 +42,6 @@ export interface AppConfig {
   homeCards: HomeCard[];
   detailTabs: string[];
   filterChips: Record<string, string[]>;
-  /** 详情打开方式：native=原生详情页；web=网页版 /r/{id} */
-  detailMode: 'native' | 'web';
 }
 
 const BOARD_KEYS: BoardKey[] = CATEGORY_LIST.map(item => item.key);
@@ -93,7 +91,6 @@ const LOCAL_CONFIG: AppConfig = {
     }
   ],
   detailTabs: ['亮点', '行程', '费用', '须知'],
-  detailMode: 'native',
   filterChips: {
     weekend: ['本周', '下周', '2天', '3天'],
     hiking: ['1-2星', '3星+', '露营'],
@@ -289,7 +286,6 @@ export const useCatalogStore = create<CatalogState>()((set, get) => ({
                 cfg.filterChips && typeof cfg.filterChips === 'object'
                   ? cfg.filterChips
                   : LOCAL_CONFIG.filterChips,
-              detailMode: cfg.detailMode === 'web' ? 'web' : 'native',
               bannerRouteIds: Array.isArray(cfg.bannerRouteIds) ? cfg.bannerRouteIds : []
             }
           })
