@@ -66,38 +66,6 @@ const routeImage = (id: number) => `${OSS_IMAGE_BASE}/${id}.jpg`;
 
 export const ROUTES: Route[] = [
   {
-    id: 99,
-    name: '支付测试 · 1元体验团',
-    slogan: '仅用于微信支付联调，付款后可原路退款',
-    image: routeImage(1),
-    level: '体验',
-    levelType: 'std',
-    days: '1天',
-    dayCount: 1,
-    price: 1,
-    childPrice: 1,
-    boards: ['weekend'],
-    tags: ['支付测试', '1元'],
-    sellPoints: ['💳 1 元支付测试', '🔁 支持原路退款'],
-    difficulty: null,
-    stats: null,
-    ageRange: null,
-    ageLimit: '不限',
-    groupSize: '不限',
-    province: null,
-    visa: null,
-    sessions: [
-      { date: '12.05', week: '周六', left: 99, note: '支付测试' },
-      { date: '12.06', week: '周日', left: 99, note: '支付测试' }
-    ],
-    highlights: ['用于验证微信支付下单、回调与退款链路', '支付成功后可在订单中申请退款'],
-    story: '这是支付联调专用产品，无需实际出行。',
-    itinerary: [{ title: 'D1 支付测试', desc: '下单并完成 1 元支付即可，无需实际出行。' }],
-    includes: ['支付测试服务'],
-    excludes: ['无'],
-    notices: ['仅用于支付联调，请勿重复支付', '付款后可在订单中申请原路退款']
-  },
-  {
     id: 1,
     name: '徽杭古道 · 春日徒步穿越',
     slogan: '华东十大徒步线之首 · 两天轻装穿越',

@@ -63,7 +63,7 @@
       "仅用于支付联调，请勿重复支付",
       "付款后可在订单中申请原路退款"
     ],
-    "published": true,
+    "published": false,
     "sort": 0,
     "category": ""
   },
