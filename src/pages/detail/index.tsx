@@ -3,6 +3,7 @@ import { View, Text, Image } from '@tarojs/components';
 import Taro, { useRouter, useShareAppMessage } from '@tarojs/taro';
 import classnames from 'classnames';
 import { CATEGORY_MAP } from '@/data/routes';
+import type { BoardKey } from '@/types';
 import SessionSheet from '@/components/SessionSheet';
 import PosterSheet from '@/components/PosterSheet';
 import { useAppStore } from '@/store/useAppStore';
@@ -18,6 +19,11 @@ const DetailPage: React.FC = () => {
   const config = useAppConfig();
   const catalogLoaded = useCatalogLoaded();
   const route = routes.find(item => item.id === Number(router.params.id || sceneId || 0));
+  // 分类名/图标/配色优先用服务端数据，未命中时回落到本地字典
+  const boardMeta = route
+    ? categories.find(item => item.key === route.category) ||
+      CATEGORY_MAP[route.category as BoardKey]
+    : undefined;
   const favorites = useAppStore(state => state.favorites);
   const toggleFavorite = useAppStore(state => state.toggleFavorite);
   const [tab, setTab] = useState(0);
@@ -117,10 +123,8 @@ const DetailPage: React.FC = () => {
         <View className={styles.tagRow}>
           <Text className={styles.levelTag}>{route.level}</Text>
           <Text className={styles.softTag}>{route.days}</Text>
-          <Text className={styles.boardTag}>
-            {CATEGORY_MAP[route.category].icon}{' '}
-            {categories.find(item => item.key === route.category)?.name ||
-              CATEGORY_MAP[route.category].name}
+          <Text className={styles.boardTag} style={boardMeta ? { color: boardMeta.color, background: boardMeta.bg } : undefined}>
+            {boardMeta ? `${boardMeta.icon} ${boardMeta.name}` : route.category}
           </Text>
         </View>
         <Text className={styles.name}>{route.name}</Text>
