@@ -58,7 +58,7 @@ const LOCAL_CATEGORIES: CategoryItem[] = CATEGORY_LIST.map(item => ({
 const LOCAL_CONFIG: AppConfig = {
   servicePhone: '13914501327',
   servicePhoneTime: '9:00-21:00',
-  trustBadges: ['100%原创路线', '安全保障', '不成团赔付'],
+  trustBadges: ['正规旅行社资质', '100%原创路线', '安全保障', '不成团赔付'],
   promiseTitle: '🛡 报名无忧',
   promises: [
     '不成团全额退款，并赔付高铁票损失',
