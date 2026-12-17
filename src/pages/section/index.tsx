@@ -4,12 +4,12 @@ import Taro, { useRouter } from '@tarojs/taro';
 import classnames from 'classnames';
 import { CATEGORY_MAP } from '@/data/routes';
 import RouteCard from '@/components/RouteCard';
-import { useCategories, useRoutes } from '@/store/useCatalogStore';
+import { useAppConfig, useCategories, useRoutes } from '@/store/useCatalogStore';
 import type { BoardKey } from '@/types';
 import { isNextWeek, isThisWeek, parseSessionDate } from '@/utils/format';
 import styles from './index.module.scss';
 
-const CHIP_MAP: Record<BoardKey, string[]> = {
+const CHIP_FALLBACK: Record<BoardKey, string[]> = {
   weekend: ['本周', '下周', '2天', '3天'],
   hiking: ['1-2星', '3星+', '露营'],
   smallgroup: [],
@@ -23,6 +23,7 @@ const SectionPage: React.FC = () => {
   const board: BoardKey = param && CATEGORY_MAP[param] ? param : 'weekend';
   const routes = useRoutes();
   const categories = useCategories();
+  const config = useAppConfig();
   const meta = categories.find(item => item.key === board) || CATEGORY_MAP[board];
   const [selected, setSelected] = useState<string[]>([]);
 
@@ -30,7 +31,9 @@ const SectionPage: React.FC = () => {
     Taro.setNavigationBarTitle({ title: meta.name });
   }, [meta.name]);
 
-  const options = CHIP_MAP[board];
+  const options = config.filterChips?.[board]?.length
+    ? config.filterChips[board]
+    : CHIP_FALLBACK[board];
 
   const list = useMemo(() => {
     let result = routes.filter(item => item.category === board);

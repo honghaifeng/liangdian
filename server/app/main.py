@@ -80,12 +80,45 @@ DEFAULT_CONFIG = {
     "servicePhone": "13914501327",
     "servicePhoneTime": "9:00-21:00",
     "trustBadges": ["100%原创路线", "安全保障", "不成团赔付"],
+    "promiseTitle": "🛡 报名无忧",
     "promises": [
         "不成团全额退款，并赔付高铁票损失",
         "出发前 7 天可无损改期一次",
         "全款支付，微信支付安全保障",
     ],
     "bannerRouteIds": [],
+    "homeSectionTitle": "近期上新",
+    "homeMoreText": "查看更多 ›",
+    "homeBottomTitle": "还没有喜欢的？看看全部路线",
+    "marketChips": [
+        {"label": "⚡本周出发", "action": "weekend", "color": "#1AAD6E", "bg": "#EAF7F0"},
+        {"label": "🔥临期特惠", "action": "toast", "color": "#FF6B35", "bg": "#FFF0E9"},
+        {"label": "✨全新路线", "action": "board", "color": "#8B5CF6", "bg": "#F1EAFF"},
+    ],
+    "homeCards": [
+        {
+            "title": "🧭 按目的地找",
+            "desc": "浙江 / 云南 / 新疆 / 广西…",
+            "action": "board",
+            "color1": "#1AAD6E",
+            "color2": "#0F8A55",
+        },
+        {
+            "title": "📅 旅行日历",
+            "desc": "看看哪天有团出发",
+            "action": "calendar",
+            "color1": "#FF8A50",
+            "color2": "#FF6B35",
+        },
+    ],
+    "detailTabs": ["亮点", "行程", "费用", "须知"],
+    "filterChips": {
+        "weekend": ["本周", "下周", "2天", "3天"],
+        "hiking": ["1-2星", "3星+", "露营"],
+        "smallgroup": [],
+        "domestic": ["云南", "新疆", "四川", "西藏"],
+        "winter": [],
+    },
 }
 
 ROUTES: dict[int, dict] = {}

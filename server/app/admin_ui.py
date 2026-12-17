@@ -79,6 +79,7 @@ tr.off td{background:#fbfbfa;color:#93a29a}
     <a data-tab="orders" class="active">订单</a>
     <a data-tab="routes">路线</a>
     <a data-tab="cats">首页分类</a>
+    <a data-tab="config">展示文案</a>
   </nav>
 </header>
 
@@ -109,6 +110,32 @@ tr.off td{background:#fbfbfa;color:#93a29a}
     </div>
     <div id="routes-wrap"></div>
     <p class="hint">改动会立即写入服务器 <code>data/routes.json</code>（自动备份最近 50 份），小程序下次打开即生效。</p>
+  </section>
+
+  <section id="sec-config" hidden>
+    <div class="toolbar">
+      <div class="hint">小程序展示文案（栏目名、快捷入口、详情页标签、筛选项）。保存后小程序下次打开即生效，无需发版。</div>
+    </div>
+    <div style="background:#fff;border-radius:12px;padding:16px 18px;max-width:860px">
+      <textarea id="cfg-json" spellcheck="false" style="width:100%;min-height:420px;font-family:ui-monospace,monospace;font-size:12px;line-height:1.6;padding:12px;border:1px solid #e3ece6;border-radius:8px"></textarea>
+      <div style="margin-top:12px;display:flex;gap:10px;align-items:center">
+        <button class="primary" onclick="saveConfig()">保存文案</button>
+        <button onclick="loadConfig()">重新读取</button>
+        <span class="hint">JSON 格式；字段说明见下方对照表</span>
+      </div>
+      <div class="hint" style="margin-top:14px;line-height:2">
+        常用字段：<code>homeSectionTitle</code> 首页栏目标题 ·
+        <code>homeMoreText</code> 更多链接文案 ·
+        <code>homeBottomTitle</code> 列表末尾提示 ·
+        <code>marketChips</code> 快捷入口（action: weekend/toast/board） ·
+        <code>homeCards</code> 两张功能卡（action: board/calendar） ·
+        <code>detailTabs</code> 详情页标签 ·
+        <code>filterChips</code> 各分类筛选项 ·
+        <code>trustBadges</code> 信任标签 ·
+        <code>promiseTitle</code>/<code>promises</code> 报名无忧 ·
+        <code>bannerRouteIds</code> 轮播指定路线 id · <code>servicePhone</code> 客服电话
+      </div>
+    </div>
   </section>
 
   <section id="sec-cats" hidden>
@@ -172,9 +199,10 @@ document.querySelectorAll('nav a').forEach(a=>{
   a.onclick = ()=>{
     document.querySelectorAll('nav a').forEach(x=>x.classList.remove('active'));
     a.classList.add('active');
-    ['orders','routes','cats'].forEach(k=>{ $('#sec-'+k).hidden = (k !== a.dataset.tab); });
+    ['orders','routes','cats','config'].forEach(k=>{ $('#sec-'+k).hidden = (k !== a.dataset.tab); });
     if(a.dataset.tab === 'routes') loadRoutes();
     if(a.dataset.tab === 'cats') renderCats();
+    if(a.dataset.tab === 'config') loadConfig();
     if(a.dataset.tab === 'orders') loadOrders();
   };
 });
@@ -461,6 +489,25 @@ async function saveCats(){
   try{
     state.cats = await api('/admin/api/categories', {method:'PUT', body: JSON.stringify(list)});
     renderCats(); toast('分类已保存');
+  }catch(e){ toast('保存失败：' + e.message, true); }
+}
+
+/* ---------- config ---------- */
+async function loadConfig(){
+  try{
+    const cfg = await api('/admin/api/config');
+    $('#cfg-json').value = JSON.stringify(cfg, null, 2);
+  }catch(e){ toast('读取失败：' + e.message, true); }
+}
+
+async function saveConfig(){
+  let cfg;
+  try{ cfg = JSON.parse($('#cfg-json').value); }
+  catch(e){ toast('JSON 格式有误：' + e.message, true); return; }
+  try{
+    const saved = await api('/admin/api/config', {method:'PUT', body: JSON.stringify(cfg)});
+    $('#cfg-json').value = JSON.stringify(saved, null, 2);
+    toast('文案已保存，小程序下次打开生效');
   }catch(e){ toast('保存失败：' + e.message, true); }
 }
 

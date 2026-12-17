@@ -86,52 +86,46 @@ const HomePage: React.FC = () => {
       </View>
 
       <View className={styles.market}>
-        <View
-          className={styles.marketItem}
-          style={{ color: '#1AAD6E', background: '#EAF7F0' }}
-          onClick={() => goSection('weekend')}
-        >
-          ⚡本周出发
-        </View>
-        <View
-          className={styles.marketItem}
-          style={{ color: '#FF6B35', background: '#FFF0E9' }}
-          onClick={() => Taro.showToast({ title: '临期特惠筹备中', icon: 'none' })}
-        >
-          🔥临期特惠
-        </View>
-        <View
-          className={styles.marketItem}
-          style={{ color: '#8B5CF6', background: '#F1EAFF' }}
-          onClick={goBoardTab}
-        >
-          ✨全新路线
-        </View>
+        {config.marketChips.map(chip => (
+          <View
+            key={chip.label}
+            className={styles.marketItem}
+            style={{ color: chip.color, background: chip.bg }}
+            onClick={() => {
+              if (chip.action === 'weekend') goSection('weekend');
+              else if (chip.action === 'board') goBoardTab();
+              else if (chip.action === 'calendar')
+                Taro.navigateTo({ url: '/pages/calendar/index' });
+              else Taro.showToast({ title: '敬请期待', icon: 'none' });
+            }}
+          >
+            {chip.label}
+          </View>
+        ))}
       </View>
 
       <View className={styles.fallback}>
-        <View
-          className={styles.fallbackCard}
-          style={{ background: 'linear-gradient(135deg,#1AAD6E,#0F8A55)' }}
-          onClick={goBoardTab}
-        >
-          <Text className={styles.fallbackTitle}>🧭 按目的地找</Text>
-          <Text className={styles.fallbackDesc}>浙江 / 云南 / 新疆 / 广西…</Text>
-        </View>
-        <View
-          className={styles.fallbackCard}
-          style={{ background: 'linear-gradient(135deg,#FF8A50,#FF6B35)' }}
-          onClick={() => Taro.navigateTo({ url: '/pages/calendar/index' })}
-        >
-          <Text className={styles.fallbackTitle}>📅 旅行日历</Text>
-          <Text className={styles.fallbackDesc}>看看哪天有团出发</Text>
-        </View>
+        {config.homeCards.map(card => (
+          <View
+            key={card.title}
+            className={styles.fallbackCard}
+            style={{ background: `linear-gradient(135deg,${card.color1},${card.color2})` }}
+            onClick={() =>
+              card.action === 'calendar'
+                ? Taro.navigateTo({ url: '/pages/calendar/index' })
+                : goBoardTab()
+            }
+          >
+            <Text className={styles.fallbackTitle}>{card.title}</Text>
+            <Text className={styles.fallbackDesc}>{card.desc}</Text>
+          </View>
+        ))}
       </View>
 
       <View className={styles.sectionTitle}>
-        <Text className={styles.sectionName}>近期上新</Text>
+        <Text className={styles.sectionName}>{config.homeSectionTitle}</Text>
         <Text className={styles.sectionMore} onClick={goBoardTab}>
-          查看更多 ›
+          {config.homeMoreText}
         </Text>
       </View>
 
@@ -139,6 +133,12 @@ const HomePage: React.FC = () => {
         {homeRoutes.map(route => (
           <RouteCard key={route.id} route={route} onClick={() => goDetail(route.id)} />
         ))}
+      </View>
+
+      <View className={styles.listMore}>
+        <Text className={styles.listMoreText} onClick={goBoardTab}>
+          {config.homeBottomTitle}
+        </Text>
       </View>
     </View>
   );

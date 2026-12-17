@@ -9,8 +9,6 @@ import { useAppStore } from '@/store/useAppStore';
 import { useCatalogLoaded, useCategories, useAppConfig, useRoutes } from '@/store/useCatalogStore';
 import styles from './index.module.scss';
 
-const TABS = ['亮点', '行程', '费用', '须知'];
-
 const DetailPage: React.FC = () => {
   const router = useRouter();
   // 小程序码扫码进入时路线 id 在 scene 参数里
@@ -160,7 +158,7 @@ const DetailPage: React.FC = () => {
       )}
 
       <View className={styles.safeCard}>
-        <Text className={styles.safeTitle}>🛡 报名无忧</Text>
+        <Text className={styles.safeTitle}>{config.promiseTitle}</Text>
         {config.promises.map(item => (
           <View key={item} className={styles.safeRow}>
             <Text className={styles.safeDot}>✔</Text>
@@ -170,7 +168,7 @@ const DetailPage: React.FC = () => {
       </View>
 
       <View className={styles.tabs}>
-        {TABS.map((item, index) => (
+        {config.detailTabs.map((item, index) => (
           <View
             key={item}
             className={classnames(styles.tabItem, tab === index && styles.tabItemOn)}

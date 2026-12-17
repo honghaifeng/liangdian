@@ -92,8 +92,22 @@ export interface AppConfigPayload {
   servicePhone?: string;
   servicePhoneTime?: string;
   trustBadges?: string[];
+  promiseTitle?: string;
   promises?: string[];
   bannerRouteIds?: number[];
+  homeSectionTitle?: string;
+  homeMoreText?: string;
+  homeBottomTitle?: string;
+  marketChips?: Array<{ label: string; action: string; color?: string; bg?: string }>;
+  homeCards?: Array<{
+    title: string;
+    desc: string;
+    action: string;
+    color1?: string;
+    color2?: string;
+  }>;
+  detailTabs?: string[];
+  filterChips?: Record<string, string[]>;
 }
 
 export const fetchCategories = () => request<CategoryPayload[]>('/categories');

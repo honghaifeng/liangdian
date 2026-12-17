@@ -194,3 +194,13 @@
 .list {
   padding-top: 4rpx;
 }
+
+.listMore {
+  padding: 28rpx 0 40rpx;
+  @include flex-center;
+}
+
+.listMoreText {
+  font-size: 26rpx;
+  color: #8a8f99;
+}
