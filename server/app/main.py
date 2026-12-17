@@ -1,4 +1,5 @@
 import base64
+import copy
 import csv
 import hashlib
 import hmac
@@ -305,6 +306,24 @@ def _sorted_routes(only_published: bool = False) -> list[dict]:
     items = [r for r in ROUTES.values() if not only_published or r.get("published", True)]
     return sorted(items, key=lambda r: (r.get("sort", 0), int(r["id"])))
 
+
+def _routes_with_live_stock(conn, items: list[dict]) -> list[dict]:
+    """配置的 left 是团期总库存，前台余位由有效订单实时抵扣。"""
+    rows = conn.execute(
+        """SELECT route_id,session_index,SUM(adults+children) AS used FROM orders
+        WHERE status IN ('paid','completed') OR (status='pending' AND expire_at>?)
+        GROUP BY route_id,session_index""",
+        (now_ms(),),
+    ).fetchall()
+    used = {(row["route_id"], row["session_index"]): row["used"] for row in rows}
+    result = copy.deepcopy(items)
+    for route in result:
+        for index, session in enumerate(route.get("sessions", [])):
+            capacity = int(session.get("left") or 0)
+            session["left"] = max(0, capacity - used.get((int(route["id"]), index), 0))
+    return result
+
+
 WX_APPID = os.getenv("WX_APPID", "")
 WX_SECRET = os.getenv("WX_SECRET", "")
 JWT_SECRET = os.getenv("JWT_SECRET", "liangdian-dev-secret")
@@ -521,7 +540,13 @@ def traveler_dict(row) -> dict:
     }
 
 
-def expire_pending(conn, openid: str) -> None:
+def expire_pending(conn, openid: str | None = None) -> None:
+    if openid is None:
+        conn.execute(
+            "UPDATE orders SET status='cancelled' WHERE status='pending' AND expire_at<=?",
+            (now_ms(),),
+        )
+        return
     conn.execute(
         "UPDATE orders SET status='cancelled' WHERE openid=? AND status='pending' AND expire_at<=?",
         (openid, now_ms()),
@@ -716,7 +741,8 @@ def list_routes(category: str | None = None) -> list[dict]:
     items = _sorted_routes(only_published=True)
     if category:
         items = [r for r in items if r.get("category") == category]
-    return items
+    with get_conn() as conn:
+        return _routes_with_live_stock(conn, items)
 
 
 @app.get("/api/categories")
@@ -828,28 +854,42 @@ def list_orders(
 
 @app.post("/api/orders")
 def create_order(body: OrderIn, openid: str = Depends(current_openid)) -> dict:
-    ensure_catalog_fresh()
-    route = ROUTES.get(body.routeId)
-    if not route:
-        raise HTTPException(status_code=404, detail="路线不存在")
-    if body.adults + body.children <= 0:
+    people = body.adults + body.children
+    if people <= 0:
         raise HTTPException(status_code=400, detail="请至少选择 1 位出行人")
-    if len(body.travelers) != body.adults + body.children:
+    if len(body.travelers) != people:
         raise HTTPException(status_code=400, detail="出行人数量与人数不一致")
-    if not (0 <= body.sessionIndex < len(route["sessions"])):
-        raise HTTPException(status_code=400, detail="团期不存在")
-    session = route["sessions"][body.sessionIndex]
-    if session["left"] < body.adults + body.children:
-        raise HTTPException(status_code=400, detail="该团期余位不足")
 
     now = now_ms()
     with get_conn() as conn:
-        expire_pending(conn, openid)
+        # 同一数据库写事务内重读库存并占位，避免并发下单超卖。
+        conn.execute("BEGIN IMMEDIATE")
+        expire_pending(conn)
+        route_row = conn.execute(
+            "SELECT payload FROM catalog_routes WHERE id=? AND published=1", (body.routeId,)
+        ).fetchone()
+        if route_row is None:
+            raise HTTPException(status_code=404, detail="路线不存在或已下架")
+        route = json.loads(route_row["payload"])
+        route["id"] = body.routeId
+        if not (0 <= body.sessionIndex < len(route.get("sessions", []))):
+            raise HTTPException(status_code=400, detail="团期不存在")
+        session = route["sessions"][body.sessionIndex]
         existing = conn.execute(
             "SELECT * FROM orders WHERE openid=? AND status='pending' AND route_id=? AND session_index=?",
             (openid, body.routeId, body.sessionIndex),
         ).fetchone()
-        subtotal = route["price"] * body.adults + route["childPrice"] * body.children
+        used = conn.execute(
+            """SELECT COALESCE(SUM(adults+children),0) AS used FROM orders
+            WHERE route_id=? AND session_index=? AND id!=?
+            AND (status IN ('paid','completed') OR (status='pending' AND expire_at>?))""",
+            (body.routeId, body.sessionIndex, existing["id"] if existing else "", now),
+        ).fetchone()["used"]
+        remaining = max(0, int(session.get("left") or 0) - used)
+        if people > remaining:
+            raise HTTPException(status_code=409, detail=f"余位不足，当前可报名 {remaining} 人")
+        child_price = route.get("childPrice") or route["price"]
+        subtotal = route["price"] * body.adults + child_price * body.children
         coupon_amount = (
             30
             if body.coupon and subtotal > 30 and coupon_available(conn, openid, existing["id"] if existing else None)
@@ -879,7 +919,7 @@ def create_order(body: OrderIn, openid: str = Depends(current_openid)) -> dict:
                 (
                     oid, openid, route["id"], route["name"], route["image"], route["level"], body.sessionIndex,
                     session["date"], session["week"], body.adults, body.children, route["price"],
-                    route["childPrice"], travelers_json, coupon_amount, total, "pending", now, now + PAY_WINDOW,
+                    child_price, travelers_json, coupon_amount, total, "pending", now, now + PAY_WINDOW,
                     None, None, 0,
                 ),
             )

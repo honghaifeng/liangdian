@@ -73,7 +73,7 @@ tr.off td{background:#fbfbfa;color:#93a29a}
 <header>
   <div>
     <h1>亮点旅行 · 运营工作台</h1>
-    <div class="sub" id="sub">线路上新 · 团期余位 · 订单</div>
+    <div class="sub" id="sub">线路上新 · 团期库存 · 订单</div>
   </div>
   <nav>
     <a data-tab="orders" class="active">订单</a>
@@ -248,7 +248,7 @@ function renderRoutes(){
   if(!rows.length){ $('#routes-wrap').innerHTML = '<div class="empty">没有匹配的路线</div>'; return; }
   const html = rows.map(r=>{
     const on = r.published !== false;
-    const sess = (r.sessions||[]).map(s=>esc(s.date + ' ' + (s.week||'')) + '·余' + esc(s.left)).join('<br>');
+    const sess = (r.sessions||[]).map(s=>esc(s.date + ' ' + (s.week||'')) + '·库存' + esc(s.left)).join('<br>');
     return '<tr class="'+(on?'':'off')+'">'
       + '<td class="num">'+esc(r.sort||0)+'</td>'
       + '<td>'+(on?'<span class="pill">已上架</span>':'<span class="pill grey">已下架</span>')+'</td>'
@@ -267,7 +267,7 @@ function renderRoutes(){
       + '</td></tr>';
   }).join('');
   $('#routes-wrap').innerHTML = '<table><thead><tr><th>排序</th><th>状态</th><th>封面</th><th>路线</th>'
-    + '<th>分类</th><th>等级</th><th>成人价</th><th>儿童价</th><th>团期余位</th><th>操作</th></tr></thead><tbody>'
+    + '<th>分类</th><th>等级</th><th>成人价</th><th>儿童价</th><th>团期总库存</th><th>操作</th></tr></thead><tbody>'
     + html + '</tbody></table>';
   $('#sub').textContent = '共 ' + state.routes.length + ' 条路线 · 上架 ' + state.routes.filter(r=>r.published!==false).length + ' 条';
 }
@@ -323,8 +323,8 @@ function openEditor(id){
     +     '<input type="file" id="f-image-file" accept="image/*" style="margin-top:8px" onchange="uploadCover(this)">'
     +     '<span class="hint" id="f-image-tip"></span></div>'
     + '</div>'
-    + '<div class="sect">团期与余位 <span class="line"></span><button class="mini" onclick="addSession()">+ 添加团期</button></div>'
-    + '<table class="sess" id="sess-table"><thead><tr><th>日期</th><th>星期</th><th>余位</th><th></th></tr></thead><tbody>'
+    + '<div class="sect">团期与总库存 <span class="line"></span><button class="mini" onclick="addSession()">+ 添加团期</button></div>'
+    + '<table class="sess" id="sess-table"><thead><tr><th>日期</th><th>星期</th><th>总库存</th><th></th></tr></thead><tbody>'
     + (e.sessions||[]).map(sessionRow).join('') + '</tbody></table>'
     + '<div class="sect">费用包含 <span class="line"></span></div>'
     + '<div class="field"><textarea id="f-includes" placeholder="每行一条">'+esc((e.includes||[]).join('\\n'))+'</textarea></div>'

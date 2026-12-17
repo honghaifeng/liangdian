@@ -5,6 +5,7 @@ import json
 import re
 import sqlite3
 import sys
+import time
 from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs
@@ -553,12 +554,22 @@ APP_JS = r"""
 def load(rid):
     con = sqlite3.connect(f"file:{DB}?mode=ro", uri=True)
     row = con.execute("SELECT payload,published FROM catalog_routes WHERE id=?", (rid,)).fetchone()
-    con.close()
     if not row:
+        con.close()
         return None
+    used = con.execute(
+        """SELECT session_index,SUM(adults+children) AS used FROM orders
+        WHERE route_id=? AND (status IN ('paid','completed') OR (status='pending' AND expire_at>?))
+        GROUP BY session_index""",
+        (rid, int(time.time() * 1000)),
+    ).fetchall()
+    con.close()
     item = json.loads(row[0])
     item["id"] = rid
     item["published"] = bool(row[1])
+    usage = {entry[0]: entry[1] for entry in used}
+    for index, session in enumerate(item.get("sessions", [])):
+        session["left"] = max(0, int(session.get("left") or 0) - usage.get(index, 0))
     return item
 
 
