@@ -375,6 +375,19 @@ class RouteIn(BaseModel):
     sort: int = Field(default=0, ge=0, le=100000)
     published: bool = True
     sessions: list[SessionIn] = Field(min_length=1)
+    slogan: str = Field(default="", max_length=120)
+    tags: list[str] = []
+    sellPoints: list[str] = []
+    highlights: list[str] = []
+    story: str = Field(default="", max_length=1000)
+    groupSize: str = Field(default="", max_length=30)
+    ageLimit: str = Field(default="", max_length=30)
+    ageRange: str = Field(default="", max_length=30)
+    difficulty: int | None = Field(default=None, ge=0, le=5)
+    stats: str = Field(default="", max_length=60)
+    province: str = Field(default="", max_length=20)
+    visa: str = Field(default="", max_length=30)
+    days: str = Field(default="", max_length=20)
     includes: list[str] = []
     excludes: list[str] = []
     notes: str = Field(default="", max_length=4000)
@@ -998,19 +1011,24 @@ def apply_invoice(body: InvoiceIn, openid: str = Depends(current_openid)) -> dic
 
 @app.post("/api/upload/policy")
 def upload_policy(body: UploadPolicyIn, openid: str = Depends(current_openid)) -> dict:
-    ext = body.ext.lower().lstrip(".")
+    return _build_upload_policy(body.ext, openid)
+
+
+def _build_upload_policy(ext: str, scope: str = "uploads") -> dict:
+    ext = ext.lower().lstrip(".")
     if ext not in UPLOAD_EXTS:
         raise HTTPException(status_code=400, detail="不支持的文件类型")
     if not (OSS_BUCKET and OSS_KEY_ID and OSS_KEY_SECRET):
         raise HTTPException(status_code=500, detail="服务端未配置 OSS 上传")
 
     expire = int(time.time()) + 600
-    key = f"uploads/{openid}/{time.strftime('%Y%m%d')}/{uuid.uuid4().hex}.{ext}"
+    prefix = f"{scope}/"
+    key = f"{prefix}{time.strftime('%Y%m%d')}/{uuid.uuid4().hex}.{ext}"
     policy_doc = {
         "expiration": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(expire)),
         "conditions": [
             ["content-length-range", 0, UPLOAD_MAX_SIZE],
-            ["starts-with", "$key", "uploads/"],
+            ["starts-with", "$key", prefix],
         ],
     }
     policy = base64.b64encode(
@@ -1116,7 +1134,7 @@ def admin_update_route(rid: int, body: RouteIn, _: None = Depends(require_admin)
         if int(item["id"]) == rid:
             # 以现有数据为底，仅覆盖工作台提交的字段，保留详情等扩展字段
             merged = dict(item)
-            merged.update(body.model_dump())
+            merged.update(body.model_dump(exclude_unset=True))
             merged["id"] = rid
             merged["createdAt"] = item.get("createdAt", now_ms())
             merged["updatedAt"] = now_ms()
@@ -1191,6 +1209,12 @@ def admin_get_config(_: None = Depends(require_admin)) -> dict:
 @app.put("/admin/api/config")
 def admin_save_config(body: dict, _: None = Depends(require_admin)) -> dict:
     return save_config(body)
+
+
+@app.post("/admin/api/upload/policy")
+def admin_upload_policy(body: UploadPolicyIn, _: None = Depends(require_admin)) -> dict:
+    """工作台封面图直传 OSS，前端拿到 policy 后直传，无需走服务器中转。"""
+    return _build_upload_policy(body.ext, "routes")
 
 
 @app.get("/admin/orders.csv")

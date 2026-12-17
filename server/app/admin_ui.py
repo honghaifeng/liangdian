@@ -267,7 +267,9 @@ function openEditor(id){
   state.editing = r ? JSON.parse(JSON.stringify(r)) : {
     name:'', subtitle:'', image:'', level:'标准', category:(state.cats[0]||{}).key||'',
     price:0, childPrice:0, departCity:'', duration:'', sort:(state.routes.length+1)*10,
-    published:true, sessions:[], includes:[], excludes:[], notes:'', itinerary:[]
+    published:true, sessions:[], includes:[], excludes:[], notes:'', itinerary:[],
+    sellPoints:[], highlights:[], story:'', tags:[], groupSize:'', ageLimit:'',
+    ageRange:'', difficulty:null, stats:'', province:'', visa:''
   };
   const e = state.editing;
   $('#m-title').textContent = r ? ('编辑路线 · ID ' + r.id) : '新建路线';
@@ -287,7 +289,10 @@ function openEditor(id){
     +   '<div class="field"><label>行程天数</label><input id="f-duration" value="'+esc(e.duration||'')+'" placeholder="6天5晚"></div>'
     +   '<div class="field"><label>排序（越小越前）</label><input id="f-sort" type="number" min="0" value="'+esc(e.sort||0)+'"></div>'
     +   '<div class="field"><label>上架状态</label><label class="hint" style="display:flex;gap:8px;align-items:center;height:34px"><input id="f-published" type="checkbox" style="width:auto"'+(e.published!==false?' checked':'')+'> 立即可在小程序看到</label></div>'
-    +   '<div class="field wide"><label>封面图 URL（OSS 地址）</label><input id="f-image" value="'+esc(e.image||'')+'" placeholder="https://liangdian-assets-2026.oss-cn-hangzhou.aliyuncs.com/routes/x.jpg"></div>'
+    +   '<div class="field wide"><label>封面图（可直接上传，或粘贴 OSS 地址）</label>'
+    +     '<input id="f-image" value="'+esc(e.image||'')+'" placeholder="https://...oss-cn-hangzhou.aliyuncs.com/routes/x.jpg">'
+    +     '<input type="file" id="f-image-file" accept="image/*" style="margin-top:8px" onchange="uploadCover(this)">'
+    +     '<span class="hint" id="f-image-tip"></span></div>'
     + '</div>'
     + '<div class="sect">团期与余位 <span class="line"></span><button class="mini" onclick="addSession()">+ 添加团期</button></div>'
     + '<table class="sess" id="sess-table"><thead><tr><th>日期</th><th>星期</th><th>余位</th><th></th></tr></thead><tbody>'
@@ -299,6 +304,23 @@ function openEditor(id){
     + '<div class="sect">每日行程 <span class="line"></span><button class="mini" onclick="addItin()">+ 添加一天</button></div>'
     + '<table class="sess" id="itin-table"><thead><tr><th>天</th><th>标题</th><th>要点</th><th></th></tr></thead><tbody>'
     + (e.itinerary||[]).map(itinRow).join('') + '</tbody></table>'
+    + '<div class="sect">详情页文案（不填则小程序自动隐藏对应区块）<span class="line"></span></div>'
+    + '<div class="grid">'
+    +   '<div class="field"><label>每期人数</label><input id="f-group" value="'+esc(e.groupSize||'')+'" placeholder="10-20人小团"></div>'
+    +   '<div class="field"><label>年龄限制</label><input id="f-age" value="'+esc(e.ageLimit||'')+'" placeholder="6-65岁"></div>'
+    +   '<div class="field"><label>适合年龄（亲子）</label><input id="f-agerange" value="'+esc(e.ageRange||'')+'" placeholder="4-12岁"></div>'
+    +   '<div class="field"><label>徒步难度（0-5 星）</label><input id="f-difficulty" type="number" min="0" max="5" value="'+esc(e.difficulty==null?'':e.difficulty)+'"></div>'
+    +   '<div class="field"><label>里程/爬升</label><input id="f-stats" value="'+esc(e.stats||'')+'" placeholder="12km · 爬升 600m"></div>'
+    +   '<div class="field"><label>省份（国内筛选用）</label><input id="f-province" value="'+esc(e.province||'')+'" placeholder="云南"></div>'
+    +   '<div class="field"><label>签证（国际线用）</label><input id="f-visa" value="'+esc(e.visa||'')+'" placeholder="免签 / 落地签"></div>'
+    +   '<div class="field"><label>标签（每行一条）</label><textarea id="f-tags">'+esc((e.tags||[]).join('\\n'))+'</textarea></div>'
+    + '</div>'
+    + '<div class="sect">卖点与亮点（每行一条）<span class="line"></span></div>'
+    + '<div class="grid">'
+    +   '<div class="field"><label>一句话卖点（卡片上展示）</label><textarea id="f-sellpoints">'+esc((e.sellPoints||[]).join('\\n'))+'</textarea></div>'
+    +   '<div class="field"><label>亮点（详情页“亮点”标签）</label><textarea id="f-highlights">'+esc((e.highlights||[]).join('\\n'))+'</textarea></div>'
+    + '</div>'
+    + '<div class="field"><label>领队说（详情页文案）</label><textarea id="f-story" style="min-height:84px">'+esc(e.story||'')+'</textarea></div>'
     + '<div class="sect">成团 / 取消规则与备注 <span class="line"></span></div>'
     + '<div class="field"><textarea id="f-notes" style="min-height:84px">'+esc(e.notes||'')+'</textarea></div>';
   $('#modal').hidden = false;
@@ -342,8 +364,46 @@ function collect(){
     includes: lines('f-includes'),
     excludes: lines('f-excludes'),
     notes: $('#f-notes').value.trim(),
-    itinerary: itinerary
+    itinerary: itinerary,
+    sellPoints: lines('f-sellpoints'),
+    highlights: lines('f-highlights'),
+    tags: lines('f-tags'),
+    story: $('#f-story').value.trim(),
+    groupSize: $('#f-group').value.trim(),
+    ageLimit: $('#f-age').value.trim(),
+    ageRange: $('#f-agerange').value.trim(),
+    difficulty: $('#f-difficulty').value === '' ? null : parseInt($('#f-difficulty').value, 10),
+    stats: $('#f-stats').value.trim(),
+    province: $('#f-province').value.trim(),
+    visa: $('#f-visa').value.trim()
   };
+}
+
+async function uploadCover(input){
+  const file = input.files && input.files[0];
+  if(!file) return;
+  const tip = $('#f-image-tip');
+  const ext = (file.name.split('.').pop()||'jpg').toLowerCase();
+  tip.textContent = '上传中…';
+  try{
+    const p = await api('/admin/api/upload/policy', {method:'POST', body: JSON.stringify({ext})});
+    const form = new FormData();
+    form.append('key', p.key);
+    form.append('policy', p.policy);
+    form.append('OSSAccessKeyId', p.accessId);
+    form.append('signature', p.signature);
+    form.append('success_action_status', '200');
+    form.append('file', file);
+    const res = await fetch(p.host, {method:'POST', body: form});
+    if(!res.ok) throw new Error('OSS 返回 ' + res.status);
+    const url = p.host.replace(/\/+$/, '') + '/' + p.key;
+    $('#f-image').value = url;
+    tip.textContent = '已上传，保存后生效';
+  }catch(err){
+    tip.textContent = '上传失败：' + err.message;
+  }finally{
+    input.value = '';
+  }
 }
 
 async function saveRoute(){

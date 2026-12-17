@@ -506,3 +506,11 @@
   background: $color-primary;
   @include flex-center;
 }
+
+.emptyTip {
+  display: block;
+  padding: 48rpx 24rpx;
+  font-size: 26rpx;
+  color: #8a8f99;
+  text-align: center;
+}

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, Image } from '@tarojs/components';
 import Taro, { useRouter, useShareAppMessage } from '@tarojs/taro';
 import classnames from 'classnames';
@@ -32,6 +32,11 @@ const DetailPage: React.FC = () => {
     imageUrl: route?.image
   }));
 
+  const routeName = route?.name;
+  useEffect(() => {
+    if (routeName) Taro.setNavigationBarTitle({ title: routeName });
+  }, [routeName]);
+
   if (!route) {
     return (
       <View className={styles.missing}>
@@ -52,10 +57,15 @@ const DetailPage: React.FC = () => {
   const isFav = favorites.includes(route.id);
   const soldOut = route.sessions.every(session => session.left <= 0);
 
-  const keyInfos =
+  const keyInfos = (
     route.category === 'hiking'
       ? [
-          { label: '体能要求', value: `${'★'.repeat(route.difficulty || 1)} ${route.difficulty || 1}星` },
+          {
+            label: '体能要求',
+            value: route.difficulty
+              ? `${'★'.repeat(route.difficulty)} ${route.difficulty}星`
+              : ''
+          },
           { label: '年龄限制', value: route.ageLimit },
           { label: '每期小团', value: route.groupSize }
         ]
@@ -63,7 +73,8 @@ const DetailPage: React.FC = () => {
           { label: '行程天数', value: route.days },
           { label: '每期小团', value: route.groupSize },
           { label: '年龄限制', value: route.ageLimit }
-        ];
+        ]
+  ).filter(item => item.value);
 
   const handleFavorite = async () => {
     if (!useAppStore.getState().user.loggedIn) {
@@ -131,18 +142,22 @@ const DetailPage: React.FC = () => {
               <Text className={styles.priceChild}>儿童 ¥{route.childPrice}</Text>
             )}
           </View>
-          <Text className={styles.groupSize}>{route.groupSize} 小团</Text>
+          {route.groupSize ? (
+            <Text className={styles.groupSize}>{route.groupSize} 小团</Text>
+          ) : null}
         </View>
       </View>
 
-      <View className={styles.keybar}>
-        {keyInfos.map(item => (
-          <View key={item.label} className={styles.keyItem}>
-            <Text className={styles.keyLabel}>{item.label}</Text>
-            <Text className={styles.keyValue}>{item.value}</Text>
-          </View>
-        ))}
-      </View>
+      {keyInfos.length > 0 && (
+        <View className={styles.keybar}>
+          {keyInfos.map(item => (
+            <View key={item.label} className={styles.keyItem}>
+              <Text className={styles.keyLabel}>{item.label}</Text>
+              <Text className={styles.keyValue}>{item.value}</Text>
+            </View>
+          ))}
+        </View>
+      )}
 
       <View className={styles.safeCard}>
         <Text className={styles.safeTitle}>🛡 报名无忧</Text>
@@ -169,28 +184,37 @@ const DetailPage: React.FC = () => {
       <View className={styles.tabBody}>
         {tab === 0 && (
           <View>
-            {route.highlights.map(highlight => (
+            {(route.highlights.length ? route.highlights : route.sellPoints).map(highlight => (
               <View key={highlight} className={styles.highlight}>
                 <Text className={styles.highlightDot}>●</Text>
                 <Text className={styles.highlightText}>{highlight}</Text>
               </View>
             ))}
-            <View className={styles.say}>
-              <Text className={styles.sayLabel}>领队说</Text>
-              <Text className={styles.sayText}>{route.story}</Text>
-            </View>
+            {route.story && (
+              <View className={styles.say}>
+                <Text className={styles.sayLabel}>领队说</Text>
+                <Text className={styles.sayText}>{route.story}</Text>
+              </View>
+            )}
+            {!route.highlights.length && !route.sellPoints.length && !route.story && (
+              <Text className={styles.emptyTip}>路线亮点整理中，可先咨询客服了解详情</Text>
+            )}
           </View>
         )}
 
         {tab === 1 && (
           <View className={styles.timeline}>
-            {route.itinerary.map(item => (
-              <View key={item.title} className={styles.timelineItem}>
-                <View className={styles.timelineDot} />
-                <Text className={styles.timelineTitle}>{item.title}</Text>
-                <Text className={styles.timelineDesc}>{item.desc}</Text>
-              </View>
-            ))}
+            {route.itinerary.length ? (
+              route.itinerary.map(item => (
+                <View key={item.title} className={styles.timelineItem}>
+                  <View className={styles.timelineDot} />
+                  <Text className={styles.timelineTitle}>{item.title}</Text>
+                  <Text className={styles.timelineDesc}>{item.desc}</Text>
+                </View>
+              ))
+            ) : (
+              <Text className={styles.emptyTip}>详细行程整理中，可先咨询客服获取行程单</Text>
+            )}
           </View>
         )}
 
@@ -215,12 +239,16 @@ const DetailPage: React.FC = () => {
 
         {tab === 3 && (
           <View>
-            {route.notices.map((notice, index) => (
-              <View key={notice} className={styles.noticeRow}>
-                <Text className={styles.noticeIndex}>{index + 1}</Text>
-                <Text className={styles.noticeText}>{notice}</Text>
-              </View>
-            ))}
+            {route.notices.length ? (
+              route.notices.map((notice, index) => (
+                <View key={notice} className={styles.noticeRow}>
+                  <Text className={styles.noticeIndex}>{index + 1}</Text>
+                  <Text className={styles.noticeText}>{notice}</Text>
+                </View>
+              ))
+            ) : (
+              <Text className={styles.emptyTip}>报名须知整理中，具体以签署的合同条款为准</Text>
+            )}
           </View>
         )}
       </View>
