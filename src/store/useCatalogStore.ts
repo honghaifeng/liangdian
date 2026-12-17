@@ -103,8 +103,8 @@ const LOCAL_CONFIG: AppConfig = {
 /** 服务端数据缓存的有效期：超过后下次进入小程序自动静默刷新 */
 const CACHE_TTL = 60 * 1000;
 
-/** 本地持久化上一次成功拉取的真实数据，冷启动网络异常时先顶上 */
-const STORAGE_KEY = 'catalog_cache_v1';
+/** 本地持久化上一次成功拉取的真实数据，冷启动网络异常时先顶上；版本号变更时自动废弃旧缓存 */
+const STORAGE_KEY = 'catalog_cache_v2';
 
 interface CacheShape {
   routes: Route[];
