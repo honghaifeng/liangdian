@@ -1,0 +1,22 @@
+[
+  {
+    "key": "weekend",
+    "name": "超级周末"
+  },
+  {
+    "key": "hiking",
+    "name": "山野徒步"
+  },
+  {
+    "key": "smallgroup",
+    "name": "小团出行"
+  },
+  {
+    "key": "domestic",
+    "name": "国内旅行"
+  },
+  {
+    "key": "winter",
+    "name": "精选冬景"
+  }
+]

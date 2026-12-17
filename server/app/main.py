@@ -8,6 +8,7 @@ import json
 import logging
 import os
 import random
+import shutil
 import time
 import uuid
 from pathlib import Path
@@ -21,10 +22,74 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 from . import wxpay
+from .admin_ui import ADMIN_HTML
 from .db import get_conn, init_db
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-ROUTES = {item["id"]: item for item in json.loads((BASE_DIR / "data" / "routes.json").read_text("utf-8"))}
+DATA_DIR = BASE_DIR / "data"
+ROUTES_PATH = DATA_DIR / "routes.json"
+CATEGORIES_PATH = DATA_DIR / "categories.json"
+BACKUP_DIR = DATA_DIR / "backups"
+
+# 首页五个分类入口的出厂配置；工作台可改名，key 保持不变以便前端稳定取值
+DEFAULT_CATEGORIES = [
+    {"key": "weekend", "name": "超级周末"},
+    {"key": "hiking", "name": "山野徒步"},
+    {"key": "smallgroup", "name": "小团出行"},
+    {"key": "domestic", "name": "国内旅行"},
+    {"key": "winter", "name": "精选冬景"},
+]
+
+ROUTES: dict[int, dict] = {}
+CATEGORIES: list[dict] = []
+
+
+def _read_json(path: Path, default):
+    try:
+        return json.loads(path.read_text("utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return default
+
+
+def reload_catalog() -> None:
+    """把 routes.json / categories.json 重新读入内存；工作台保存后即时生效。"""
+    items = _read_json(ROUTES_PATH, [])
+    ROUTES.clear()
+    for idx, item in enumerate(items):
+        item.setdefault("sort", idx * 10)
+        item.setdefault("published", True)
+        ROUTES[int(item["id"])] = item
+
+    cats = _read_json(CATEGORIES_PATH, DEFAULT_CATEGORIES)
+    CATEGORIES.clear()
+    CATEGORIES.extend(cats or DEFAULT_CATEGORIES)
+    if not CATEGORIES_PATH.exists():
+        CATEGORIES_PATH.write_text(json.dumps(CATEGORIES, ensure_ascii=False, indent=2), "utf-8")
+
+
+def _backup_file(path: Path, tag: str) -> None:
+    if not path.exists():
+        return
+    BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(path, BACKUP_DIR / f"{tag}-{time.strftime('%Y%m%d-%H%M%S')}.json")
+    for old in sorted(BACKUP_DIR.glob(f"{tag}-*.json"))[:-50]:
+        old.unlink(missing_ok=True)
+
+
+def _save_routes(items: list[dict]) -> None:
+    _backup_file(ROUTES_PATH, "routes")
+    tmp = ROUTES_PATH.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(items, ensure_ascii=False, indent=2), "utf-8")
+    os.replace(tmp, ROUTES_PATH)
+    reload_catalog()
+
+
+def _sorted_routes(only_published: bool = False) -> list[dict]:
+    items = [r for r in ROUTES.values() if not only_published or r.get("published", True)]
+    return sorted(items, key=lambda r: (r.get("sort", 0), int(r["id"])))
+
+
+reload_catalog()
 
 WX_APPID = os.getenv("WX_APPID", "")
 WX_SECRET = os.getenv("WX_SECRET", "")
@@ -102,6 +167,46 @@ class UploadPolicyIn(BaseModel):
 class ProfileIn(BaseModel):
     nickname: str | None = Field(default=None, max_length=30)
     avatar: str | None = Field(default=None, max_length=500)
+
+
+class SessionIn(BaseModel):
+    date: str = Field(min_length=1, max_length=20)
+    week: str = Field(default="", max_length=10)
+    left: int = Field(default=99, ge=0, le=999)
+
+
+class ItineraryIn(BaseModel):
+    day: str = Field(default="", max_length=20)
+    title: str = Field(default="", max_length=60)
+    detail: str = Field(default="", max_length=300)
+
+
+class RouteIn(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+    subtitle: str = Field(default="", max_length=120)
+    image: str = Field(default="", max_length=500)
+    level: str = Field(default="标准", max_length=10)
+    category: str = Field(default="", max_length=30)
+    price: int = Field(ge=0, le=1000000)
+    childPrice: int = Field(default=0, ge=0, le=1000000)
+    departCity: str = Field(default="", max_length=30)
+    duration: str = Field(default="", max_length=30)
+    sort: int = Field(default=0, ge=0, le=100000)
+    published: bool = True
+    sessions: list[SessionIn] = Field(min_length=1)
+    includes: list[str] = []
+    excludes: list[str] = []
+    notes: str = Field(default="", max_length=4000)
+    itinerary: list[ItineraryIn] = []
+
+
+class PublishIn(BaseModel):
+    published: bool
+
+
+class CategoryIn(BaseModel):
+    key: str = Field(min_length=1, max_length=30)
+    name: str = Field(min_length=1, max_length=20)
 
 
 def now_ms() -> int:
@@ -378,8 +483,16 @@ def update_me(body: ProfileIn, openid: str = Depends(current_openid)) -> dict:
 
 
 @app.get("/api/routes")
-def list_routes() -> list[dict]:
-    return list(ROUTES.values())
+def list_routes(category: str | None = None) -> list[dict]:
+    items = _sorted_routes(only_published=True)
+    if category:
+        items = [r for r in items if r.get("category") == category]
+    return items
+
+
+@app.get("/api/categories")
+def list_categories() -> list[dict]:
+    return [{"key": c["key"], "name": c["name"]} for c in CATEGORIES]
 
 
 @app.get("/api/favorites")
@@ -807,74 +920,129 @@ def _admin_rows(status: str) -> list:
 
 
 @app.get("/admin", response_class=HTMLResponse)
-def admin_page(status: str = "", _: None = Depends(require_admin)) -> HTMLResponse:
-    rows = _admin_rows(status)
-    tabs = [("", "全部")] + list(ORDER_STATUS_CN.items())
-    tab_html = "".join(
-        '<a class="tab{cls}" href="/admin{qs}">{label}</a>'.format(
-            cls=" active" if status == key else "",
-            qs=f"?status={key}" if key else "",
-            label=label,
-        )
-        for key, label in tabs
-    )
-    body_rows = []
-    for row in rows:
+def admin_page(_: None = Depends(require_admin)) -> HTMLResponse:
+    return HTMLResponse(ADMIN_HTML)
+
+
+@app.get("/admin/api/orders")
+def admin_orders(status: str = "", _: None = Depends(require_admin)) -> list[dict]:
+    out = []
+    for row in _admin_rows(status):
         travelers = json.loads(row["travelers"])
         first = travelers[0] if travelers else {}
-        body_rows.append(
-            "<tr class=\"{cls}\"><td>{oid}</td><td>{status}</td><td>{route}</td>"
-            "<td>{session}</td><td>{people}</td><td>¥{total}</td>"
-            "<td>{name}<br>{phone}</td><td>{created}</td><td>{paid}</td></tr>".format(
-                cls="paid" if row["status"] in ("paid", "completed") else "",
-                oid=html.escape(row["id"]),
-                status=ORDER_STATUS_CN.get(row["status"], row["status"]),
-                route=html.escape(row["route_name"]),
-                session=html.escape(f'{row["session_date"]} {row["session_week"]}'),
-                people=row["adults"] + row["children"],
-                total=row["total"],
-                name=html.escape(first.get("name", "")),
-                phone=html.escape(first.get("phone", "")),
-                created=_fmt_time(row["created_at"]),
-                paid=_fmt_time(row["paid_at"]),
-            )
+        out.append(
+            {
+                "id": row["id"],
+                "status": row["status"],
+                "statusText": ORDER_STATUS_CN.get(row["status"], row["status"]),
+                "routeName": row["route_name"],
+                "session": f'{row["session_date"]} {row["session_week"]}',
+                "people": row["adults"] + row["children"],
+                "total": row["total"],
+                "name": first.get("name", ""),
+                "phone": first.get("phone", ""),
+                "createdAt": _fmt_time(row["created_at"]),
+                "paidAt": _fmt_time(row["paid_at"]),
+            }
         )
-    table = (
-        "<table><thead><tr><th>订单号</th><th>状态</th><th>路线</th><th>团期</th><th>人数</th>"
-        "<th>金额</th><th>出行人</th><th>下单时间</th><th>支付时间</th></tr></thead><tbody>"
-        + "".join(body_rows)
-        + "</tbody></table>"
-        if rows
-        else '<div class="empty">暂无订单</div>'
-    )
-    content = f"""<!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="refresh" content="60">
-<title>亮点旅行 · 订单管理</title>
-<style>
-body{{margin:0;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;background:#fafaf7;color:#1f2d26}}
-header{{padding:20px 24px;background:linear-gradient(135deg,#0e7a4c,#1aad6e);color:#fff;display:flex;justify-content:space-between;align-items:center}}
-h1{{margin:0;font-size:20px}}
-.meta{{font-size:13px;opacity:.9}}
-.tabs{{display:flex;gap:8px;padding:16px 24px 0;flex-wrap:wrap}}
-.tab{{padding:7px 14px;border-radius:18px;background:#fff;color:#4a5a52;text-decoration:none;font-size:13px;border:1px solid #e3e9e5}}
-.tab.active{{background:#1aad6e;color:#fff;border-color:#1aad6e}}
-table{{width:calc(100% - 48px);margin:16px 24px 40px;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;font-size:13px}}
-th,td{{padding:11px 12px;text-align:left;border-bottom:1px solid #eef2ef;vertical-align:top}}
-th{{background:#f3f7f4;font-weight:600;color:#3d5147}}
-tr.paid td{{background:#f4fbf7}}
-td:nth-child(2){{white-space:nowrap}}
-.actions{{margin-left:auto}}
-.actions a{{color:#fff;font-size:13px}}
-.empty{{padding:60px;text-align:center;color:#8a9a91}}
-</style></head><body>
-<header><div><h1>亮点旅行 · 订单管理</h1><div class="meta">共 {len(rows)} 条 · 每 60 秒自动刷新 · 最近 500 条</div></div>
-<div class="actions"><a href="/admin/orders.csv">导出 CSV</a></div></header>
-<div class="tabs">{tab_html}</div>
-{table}
-</body></html>"""
-    return HTMLResponse(content)
+    return out
+
+
+@app.get("/admin/api/routes")
+def admin_routes(_: None = Depends(require_admin)) -> list[dict]:
+    return _sorted_routes()
+
+
+@app.post("/admin/api/routes")
+def admin_create_route(body: RouteIn, _: None = Depends(require_admin)) -> dict:
+    items = _sorted_routes()
+    item = body.model_dump()
+    item["id"] = (max(ROUTES) + 1) if ROUTES else 1
+    item["createdAt"] = now_ms()
+    item["updatedAt"] = now_ms()
+    items.append(item)
+    _save_routes(items)
+    return item
+
+
+@app.put("/admin/api/routes/{rid}")
+def admin_update_route(rid: int, body: RouteIn, _: None = Depends(require_admin)) -> dict:
+    if rid not in ROUTES:
+        raise HTTPException(status_code=404, detail="路线不存在")
+    items = _sorted_routes()
+    updated = None
+    for idx, item in enumerate(items):
+        if int(item["id"]) == rid:
+            merged = body.model_dump()
+            merged["id"] = rid
+            merged["createdAt"] = item.get("createdAt", now_ms())
+            merged["updatedAt"] = now_ms()
+            items[idx] = merged
+            updated = merged
+    if updated is None:
+        raise HTTPException(status_code=404, detail="路线不存在")
+    _save_routes(items)
+    return updated
+
+
+@app.delete("/admin/api/routes/{rid}")
+def admin_delete_route(rid: int, _: None = Depends(require_admin)) -> dict:
+    if rid not in ROUTES:
+        raise HTTPException(status_code=404, detail="路线不存在")
+    with get_conn() as conn:
+        used = conn.execute("SELECT COUNT(*) AS c FROM orders WHERE route_id=?", (rid,)).fetchone()["c"]
+    if used:
+        raise HTTPException(status_code=409, detail=f"该路线已有 {used} 笔订单，请改为下架")
+    _save_routes([r for r in _sorted_routes() if int(r["id"]) != rid])
+    return {"ok": True}
+
+
+@app.post("/admin/api/routes/{rid}/publish")
+def admin_publish_route(rid: int, body: PublishIn, _: None = Depends(require_admin)) -> dict:
+    if rid not in ROUTES:
+        raise HTTPException(status_code=404, detail="路线不存在")
+    items = _sorted_routes()
+    for item in items:
+        if int(item["id"]) == rid:
+            item["published"] = body.published
+            item["updatedAt"] = now_ms()
+            _save_routes(items)
+            return item
+    raise HTTPException(status_code=404, detail="路线不存在")
+
+
+@app.post("/admin/api/routes/{rid}/duplicate")
+def admin_duplicate_route(rid: int, _: None = Depends(require_admin)) -> dict:
+    src = ROUTES.get(rid)
+    if not src:
+        raise HTTPException(status_code=404, detail="路线不存在")
+    items = _sorted_routes()
+    item = json.loads(json.dumps(src, ensure_ascii=False))
+    item["id"] = (max(ROUTES) + 1) if ROUTES else 1
+    item["name"] = f'{src["name"]}（副本）'[:60]
+    item["published"] = False
+    item["sort"] = int(src.get("sort", 0)) + 5
+    item["createdAt"] = now_ms()
+    item["updatedAt"] = now_ms()
+    items.append(item)
+    _save_routes(items)
+    return item
+
+
+@app.get("/admin/api/categories")
+def admin_categories(_: None = Depends(require_admin)) -> list[dict]:
+    return CATEGORIES
+
+
+@app.put("/admin/api/categories")
+def admin_save_categories(body: list[CategoryIn], _: None = Depends(require_admin)) -> list[dict]:
+    payload = [c.model_dump() for c in body]
+    _backup_file(CATEGORIES_PATH, "categories")
+    tmp = CATEGORIES_PATH.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2), "utf-8")
+    os.replace(tmp, CATEGORIES_PATH)
+    reload_catalog()
+    return CATEGORIES
 
 
 @app.get("/admin/orders.csv")
