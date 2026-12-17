@@ -42,6 +42,8 @@ export interface Route {
   includes: string[];
   excludes: string[];
   notices: string[];
+  /** 单条路线的详情打开方式，留空=跟随全站配置 */
+  detailMode?: 'native' | 'web' | '';
 }
 
 export type TravelerType = 'adult' | 'child';

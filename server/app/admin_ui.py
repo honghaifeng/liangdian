@@ -317,6 +317,11 @@ function openEditor(id){
     +   '<div class="field"><label>出发城市</label><input id="f-city" value="'+esc(e.departCity||'')+'" placeholder="上海"></div>'
     +   '<div class="field"><label>行程天数</label><input id="f-duration" value="'+esc(e.duration||'')+'" placeholder="6天5晚"></div>'
     +   '<div class="field"><label>排序（越小越前）</label><input id="f-sort" type="number" min="0" value="'+esc(e.sort||0)+'"></div>'
+    +   '<div class="field"><label>详情打开方式</label><select id="f-detailmode">'
+    +     [['','跟随全站设置'],['native','小程序原生详情页'],['web','网页版 /r/{id}']].map(function(o){
+            return '<option value="'+o[0]+'"'+((e.detailMode||'')===o[0]?' selected':'')+'>'+o[1]+'</option>';
+          }).join('')
+    +   '</select></div>'
     +   '<div class="field"><label>上架状态</label><label class="hint" style="display:flex;gap:8px;align-items:center;height:34px"><input id="f-published" type="checkbox" style="width:auto"'+(e.published!==false?' checked':'')+'> 立即可在小程序看到</label></div>'
     +   '<div class="field wide"><label>封面图（可直接上传，或粘贴 OSS 地址）</label>'
     +     '<input id="f-image" value="'+esc(e.image||'')+'" placeholder="https://...oss-cn-hangzhou.aliyuncs.com/routes/x.jpg">'
@@ -389,6 +394,7 @@ function collect(){
     duration: $('#f-duration').value.trim(),
     sort: parseInt($('#f-sort').value || '0', 10),
     published: $('#f-published').checked,
+    detailMode: $('#f-detailmode').value,
     sessions: sessions,
     includes: lines('f-includes'),
     excludes: lines('f-excludes'),

@@ -201,7 +201,8 @@ const normalizeRoute = (raw: Record<string, any>): Route => {
         .split('\n')
         .map(item => item.trim())
         .filter(Boolean)
-    )
+    ),
+    detailMode: raw.detailMode === 'web' ? 'web' : raw.detailMode === 'native' ? 'native' : ''
   };
 };
 
