@@ -26,7 +26,11 @@ body{font-family:"PingFang SC",-apple-system,BlinkMacSystemFont,sans-serif;color
 .hero .dots{position:absolute;left:0;right:0;bottom:10px;display:flex;justify-content:center;gap:6px}
 .hero .dots i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.55)}
 .hero .dots i.on{background:#fff;width:14px;border-radius:3px}
-.hero .all{position:absolute;right:10px;bottom:28px;background:rgba(0,0,0,.45);color:#fff;font-size:11px;padding:4px 8px;border-radius:10px}
+.hero .all{position:absolute;right:10px;bottom:28px;z-index:2;background:rgba(0,0,0,.45);color:#fff;font-size:11px;padding:4px 8px;border-radius:10px;cursor:pointer}
+.viewer{position:fixed;inset:0;z-index:120;background:#111;overflow:auto;padding:48px 0 24px}
+.viewer img{display:block;width:100%;margin-bottom:8px}
+.viewer .close{position:fixed;top:12px;right:14px;z-index:121;color:#fff;font-size:28px;line-height:1;padding:4px 8px}
+.viewer .count{position:fixed;top:18px;left:16px;z-index:121;color:#fff;font-size:13px}
 .head{padding:16px 16px 0}
 .head h1{font-size:19px;font-weight:600;line-height:1.5;letter-spacing:-.01em}
 .head h1 em{font-style:normal;display:block;font-size:13px;font-weight:400;color:var(--ink2);margin-top:4px}
@@ -51,8 +55,8 @@ body{font-family:"PingFang SC",-apple-system,BlinkMacSystemFont,sans-serif;color
 .period{padding:18px 16px 20px}
 .period .hd{font-size:15px;font-weight:600}
 .period .hd small{font-size:11px;color:var(--sub);font-weight:400;margin-left:6px}
-.months{display:flex;gap:8px;margin:12px 0 10px}
-.months b{font-size:12px;font-weight:400;color:var(--sub);padding:5px 10px;border:1px solid var(--line);border-radius:3px}
+.months{display:flex;gap:8px;margin:12px 0 10px;overflow-x:auto}
+.months b{flex:none;font-size:12px;font-weight:400;color:var(--sub);padding:5px 10px;border:1px solid var(--line);border-radius:3px}
 .months b.on{color:var(--red);border-color:var(--red);font-weight:500}
 .dates{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
 .dates .d{flex:none;width:78px;border:1px solid var(--line);border-radius:4px;padding:8px 0;text-align:center}
@@ -61,6 +65,8 @@ body{font-family:"PingFang SC",-apple-system,BlinkMacSystemFont,sans-serif;color
 .dates .d .p{font-size:10px;color:var(--sub);line-height:1.5}
 .dates .d .s{font-size:10px;color:var(--red);line-height:1.6}
 .dates .d.on{border-color:var(--red);background:#fff5f5}
+.dates .d.dis{opacity:.45}
+.months b,.dates .d,.guar,.bar .l,.nav .back{cursor:pointer}
 .team{margin-top:14px;padding:10px 12px;border:1px solid var(--line);border-radius:4px;font-size:13px;color:var(--ink2);display:flex;justify-content:space-between}
 .team b{font-weight:500;color:var(--ink)}
 .range{margin-top:12px;font-size:13px;color:var(--ink2);line-height:1.8}
@@ -70,6 +76,10 @@ body{font-family:"PingFang SC",-apple-system,BlinkMacSystemFont,sans-serif;color
 .buy .pr b{font-size:24px;color:var(--ink);font-weight:600;margin-right:2px}
 .buy button{background:var(--red);color:#fff;border:0;border-radius:4px;font-size:15px;padding:11px 26px;font-weight:500}
 .tabs{position:sticky;top:44px;z-index:30;display:flex;background:#fff;border-bottom:1px solid var(--line);padding:0 8px}
+body.mini .nav{display:none}
+body.mini .tabs{top:0}
+#hl,#it,#fee,#nt{scroll-margin-top:90px}
+body.mini #hl,body.mini #it,body.mini #fee,body.mini #nt{scroll-margin-top:48px}
 .tabs a{flex:none;padding:10px 14px;font-size:14px;font-weight:500;color:var(--ink2);text-decoration:none;position:relative}
 .tabs a.on{color:var(--red)}
 .tabs a.on:after{content:"";position:absolute;left:14px;right:14px;bottom:0;height:2px;background:var(--red);border-radius:2px}
@@ -196,6 +206,127 @@ APP_JS = r"""
     return 0;
   }
 
+  // ---------- 页面基础交互 ----------
+  var selectedSession = pickSession();
+  var back = document.querySelector('.nav .back');
+  if (back) back.onclick = function () {
+    if (history.length > 1) history.back();
+    else toast('当前已是第一页');
+  };
+
+  var guar = document.querySelector('.guar');
+  if (guar) guar.onclick = function () {
+    document.querySelector('#nt').scrollIntoView({ behavior: 'smooth' });
+  };
+
+  var service = document.querySelector('.bar .l');
+  if (service) service.onclick = function () {
+    var phone = DATA.servicePhone || '';
+    var mask = document.createElement('div');
+    mask.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:110;display:flex;align-items:center;justify-content:center;padding:24px';
+    mask.innerHTML = '<div style="background:#fff;border-radius:12px;padding:22px;text-align:center;width:280px">'
+      + '<div style="font-size:16px;font-weight:600">联系客服</div>'
+      + '<div style="font-size:22px;font-weight:600;margin:14px 0 4px">' + phone + '</div>'
+      + '<div style="font-size:12px;color:#86909c">服务时间 ' + (DATA.servicePhoneTime || '') + '</div>'
+      + '<a href="tel:' + phone + '" style="display:block;background:#e60012;color:#fff;border-radius:6px;padding:10px;margin-top:16px;text-decoration:none">拨打电话</a>'
+      + '<button style="margin-top:8px;background:#f2f4f5;border:0;border-radius:6px;padding:8px 18px">关闭</button></div>';
+    mask.querySelector('button').onclick = function () { document.body.removeChild(mask); };
+    mask.onclick = function (e) { if (e.target === mask) document.body.removeChild(mask); };
+    document.body.appendChild(mask);
+  };
+
+  // ---------- 图集 ----------
+  var gallery = (DATA.gallery || []).length ? DATA.gallery : (DATA.image ? [DATA.image] : []);
+  var currentHero = 0;
+  var hero = document.querySelector('.hero');
+  var heroImg = hero && hero.querySelector('img');
+  function showHero(index) {
+    if (!gallery.length || !heroImg) return;
+    currentHero = (index + gallery.length) % gallery.length;
+    heroImg.src = gallery[currentHero];
+    hero.querySelectorAll('.dots i').forEach(function (dot, i) {
+      dot.classList.toggle('on', i === currentHero);
+    });
+  }
+  function openGallery() {
+    if (!gallery.length) return;
+    var mask = document.createElement('div');
+    mask.className = 'viewer';
+    mask.innerHTML = '<span class="count">' + gallery.length + ' 张实拍图</span><span class="close">×</span>'
+      + gallery.map(function (url, i) { return '<img src="' + url + '" data-index="' + i + '" alt="">'; }).join('');
+    mask.querySelector('.close').onclick = function () {
+      document.body.style.overflow = '';
+      document.body.removeChild(mask);
+    };
+    document.body.appendChild(mask);
+    document.body.style.overflow = 'hidden';
+    var current = mask.querySelector('[data-index="' + currentHero + '"]');
+    if (current) current.scrollIntoView();
+  }
+  if (hero && gallery.length) {
+    hero.querySelectorAll('.dots i').forEach(function (dot, i) {
+      dot.onclick = function (e) { e.stopPropagation(); showHero(i); };
+    });
+    var all = hero.querySelector('.all');
+    if (all) all.onclick = openGallery;
+    heroImg.onclick = openGallery;
+    var touchX = 0;
+    hero.addEventListener('touchstart', function (e) { touchX = e.touches[0].clientX; }, { passive: true });
+    hero.addEventListener('touchend', function (e) {
+      var delta = e.changedTouches[0].clientX - touchX;
+      if (Math.abs(delta) > 45) showHero(currentHero + (delta < 0 ? 1 : -1));
+    }, { passive: true });
+    showHero(0);
+  }
+
+  // ---------- 月份与团期 ----------
+  function selectSession(index) {
+    var s = (DATA.sessions || [])[index];
+    if (!s || (s.left || 0) <= 0) return;
+    selectedSession = index;
+    document.querySelectorAll('.dates .d').forEach(function (card) {
+      card.classList.toggle('on', Number(card.getAttribute('data-session')) === index);
+    });
+    var teamLeft = document.querySelector('.team b');
+    if (teamLeft) teamLeft.textContent = '余 ' + s.left + ' 名';
+    var range = document.querySelector('.range');
+    if (range) range.textContent = '已选 ' + (s.week ? s.week + ' ' : '') + s.date;
+    if (sheet) {
+      state.session = index;
+      render();
+    }
+  }
+  function filterMonth(month, chooseFirst) {
+    var firstAvailable = -1;
+    var selectedVisible = false;
+    document.querySelectorAll('.months b').forEach(function (chip) {
+      chip.classList.toggle('on', chip.getAttribute('data-month') === month);
+    });
+    document.querySelectorAll('.dates .d').forEach(function (card) {
+      var visible = card.getAttribute('data-month') === month;
+      var index = Number(card.getAttribute('data-session'));
+      var s = (DATA.sessions || [])[index] || {};
+      card.style.display = visible ? '' : 'none';
+      if (visible && index === selectedSession) selectedVisible = true;
+      if (visible && firstAvailable < 0 && (s.left || 0) > 0) firstAvailable = index;
+    });
+    if (chooseFirst && !selectedVisible && firstAvailable >= 0) selectSession(firstAvailable);
+    var dates = document.querySelector('.dates');
+    if (dates) dates.scrollLeft = 0;
+  }
+  document.querySelectorAll('.months b').forEach(function (chip) {
+    chip.onclick = function () { filterMonth(chip.getAttribute('data-month'), true); };
+  });
+  document.querySelectorAll('.dates .d').forEach(function (card) {
+    card.onclick = function () {
+      if (card.classList.contains('dis')) return toast('该团期已满，请选择其他日期');
+      selectSession(Number(card.getAttribute('data-session')));
+    };
+  });
+  var initialMonth = ((DATA.sessions || [])[selectedSession] || {}).date || '';
+  if (initialMonth) filterMonth(initialMonth.slice(0, 2), false);
+  selectSession(selectedSession);
+
   function personRows() {
     var rows = [];
     var i;
@@ -255,8 +386,9 @@ APP_JS = r"""
 
   function openSheet(mode) {
     if (sheet) return;
+    if (!(DATA.sessions || []).length) return toast('团期陆续上线，可先联系客服');
     state.mode = mode;
-    state.session = pickSession();
+    state.session = selectedSession;
     state.adults = 1;
     state.children = 0;
     state.names = {};
@@ -300,8 +432,10 @@ APP_JS = r"""
       var chip = e.target.closest('.chip');
       if (!chip || chip.classList.contains('dis')) return;
       readInputs();
-      state.session = parseInt(chip.getAttribute('data-session'), 10);
-      render();
+      var index = parseInt(chip.getAttribute('data-session'), 10);
+      var date = ((DATA.sessions || [])[index] || {}).date || '';
+      if (date) filterMonth(date.slice(0, 2), false);
+      selectSession(index);
     };
     sheet.querySelector('.stepper-a .minus').onclick = function () { readInputs(); state.adults = Math.max(1, state.adults - 1); render(); };
     sheet.querySelector('.stepper-a .plus').onclick = function () { readInputs(); state.adults = Math.min(6, state.adults + 1); render(); };
@@ -428,6 +562,21 @@ def load(rid):
     return item
 
 
+def load_service():
+    result = {"servicePhone": "13914501327", "servicePhoneTime": "9:00-21:00"}
+    con = sqlite3.connect(f"file:{DB}?mode=ro", uri=True)
+    rows = con.execute(
+        "SELECT key,value FROM app_config WHERE key IN ('servicePhone','servicePhoneTime')"
+    ).fetchall()
+    con.close()
+    for key, value in rows:
+        try:
+            result[key] = json.loads(value)
+        except json.JSONDecodeError:
+            result[key] = value
+    return result
+
+
 def parse_design(h):
     m = re.match(r"\s*(\d+)\s*[｜|]\s*(.+)", h)
     if not m:
@@ -442,7 +591,7 @@ def parse_design(h):
     return (num, t.strip(), b.strip())
 
 
-def render_item(p):
+def render_item(p, mini=False):
     price = p.get("price") or 0
     tags = "".join(f"<span>{escape(t)}</span>" for t in (p.get("tags") or [])[:5])
     name = escape(p.get("name", "").split("｜")[0])
@@ -455,6 +604,9 @@ def render_item(p):
     dayimg = p.get("dayImages") or {}
     ses = p.get("sessions") or []
     gal = p.get("gallery") or []
+    hero_images = gal or ([p.get("image")] if p.get("image") else [])
+    default_session = next((i for i, s in enumerate(ses) if (s.get("left") or 0) > 0), 0)
+    service = load_service()
 
     # 成团人数与发团星期从路线数据推导，避免写死
     group_size = (p.get("groupSize") or "").strip()
@@ -476,31 +628,33 @@ def render_item(p):
         stops_html = ('<div class="stops"><span class="k">行程点：</span>%s</div>'
                       % escape(" - ".join(stops)))
 
-    # 团期卡：取前 5 个
     cards = []
-    for i, s in enumerate(ses[:5]):
-        on = " on" if i == 1 else ""
+    for i, s in enumerate(ses):
+        left = s.get("left") or 0
+        on = " on" if i == default_session else ""
+        dis = "" if left > 0 else " dis"
         cards.append(
-            f'<div class="d{on}"><div class="w">{escape(s.get("week",""))}</div>'
+            f'<div class="d{on}{dis}" data-session="{i}" data-month="{escape(s.get("date", "")[:2])}">'
+            f'<div class="w">{escape(s.get("week",""))}</div>'
             f'<div class="n">{escape(s.get("date",""))}</div>'
             f'<div class="p">¥{price}</div>'
-            f'<div class="s">{"余 "+str(s.get("left")) if s.get("left") else "报名中"}</div></div>')
+            f'<div class="s">{"余 "+str(left) if left > 0 else "已满"}</div></div>')
     months = []
-    seen = []
     for s in ses:
         mm = s.get("date", "")[:2]
-        if mm and mm not in seen:
-            seen.append(mm)
-            if len(seen) <= 3:
-                months.append(mm)
+        if mm and mm not in months:
+            months.append(mm)
     import datetime as _dt
     now_m = _dt.date.today().month
     now_y = _dt.date.today().year
     def _yl(m):
         return now_y + 1 if int(m) < now_m else now_y
+    current = ses[default_session] if ses else {}
+    current_label = (current.get("week", "") + " " + current.get("date", "")).strip()
+    current_month = current.get("date", "")[:2]
     months_html = "".join(
-        f'<b class="{"on" if i==0 else ""}">{int(m)}月({_yl(m)})</b>' for i, m in enumerate(months))
-    first, second = (ses[0]["date"] if ses else ""), (ses[1]["date"] if len(ses) > 1 else "")
+        f'<b data-month="{m}" class="{"on" if m == current_month else ""}">{int(m)}月({_yl(m)})</b>'
+        for m in months)
 
     designs = []
     for i, h in enumerate(p.get("highlights") or []):
@@ -564,23 +718,30 @@ def render_item(p):
         "name": p.get("name", ""),
         "price": price,
         "childPrice": p.get("childPrice") or price,
+        "image": p.get("image", ""),
+        "gallery": hero_images,
+        "servicePhone": service["servicePhone"],
+        "servicePhoneTime": service["servicePhoneTime"],
         "sessions": [
             {"date": s.get("date", ""), "week": s.get("week", ""), "left": s.get("left", 0)}
             for s in ses
         ],
     }
     pay_json = json.dumps(pay_data, ensure_ascii=False).replace("</", "<\\/")
+    hero_dots = "".join(
+        f'<i class="{"on" if i == 0 else ""}"></i>' for i in range(len(hero_images))
+    )
 
     return f"""<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>{name}｜亮点旅行</title>
 <meta name="description" content="{escape(sub)}">
-<style>{CSS}</style></head><body><div class="frame">
+<style>{CSS}</style></head><body class="{'mini' if mini else ''}"><div class="frame">
 <div class="nav"><div class="back">‹</div><div class="t">{name}</div><div class="cap">••• ⊙</div></div>
 
-<div class="hero"><img src="{p.get('image','')}" alt="{name}">
-<div class="dots"><i class="on"></i><i></i><i></i><i></i></div>
-<div class="all">查看全部 {len(gal)} 张</div></div>
+<div class="hero"><img src="{hero_images[0] if hero_images else ''}" alt="{name}">
+<div class="dots">{hero_dots}</div>
+<div class="all">查看全部 {len(hero_images)} 张</div></div>
 
 <div class="head">
   <h1>{escape(HEAD_MAIN)}<em>{escape(HEAD_SUB)}</em></h1>
@@ -601,8 +762,8 @@ def render_item(p):
   <div class="hd">团期选择<small>{sched}发班</small></div>
   <div class="months">{months_html}</div>
   <div class="dates">{''.join(cards)}</div>
-  <div class="team"><span>1 队 <b>余 {ses[1]['left'] if len(ses)>1 else 6} 名</b></span><span>{escape(p.get('groupSize',''))}</span></div>
-  <div class="range">首发 {first} · {sched}发团</div>
+  <div class="team"><span>1 队 <b>余 {current.get('left', 0)} 名</b></span><span>{escape(p.get('groupSize',''))}</span></div>
+  <div class="range">{('已选 ' + current_label) if current_label else '团期陆续上线，可先咨询客服'}</div>
   <div class="buy"><div class="pr"><b>¥{price}</b>起 / 人</div><button class="js-buy" data-id="{p.get('id')}">立即报名</button></div>
 </div>
 
@@ -654,7 +815,7 @@ def render_item(p):
 </div>
 <script id="ld-data" type="application/json">{pay_json}</script>
 <script src="https://res.wx.qq.com/open/js/jweixin-1.6.0.js"></script>
-<script src="/r/app.js"></script>
+<script src="/r/app.js?v=2"></script>
 </body></html>"""
 
 
@@ -721,7 +882,8 @@ class H(BaseHTTPRequestHandler):
         item = load(int(m.group(1)))
         if not item or not item.get("published", True):
             return self._send(404, "路线不存在")
-        body = render_item(item)
+        is_mini = "miniprogram" in self.headers.get("User-Agent", "").lower()
+        body = render_item(item, mini=is_mini)
         self._send(200, body, "text/html; charset=utf-8")
 
     def _send(self, code, body, ctype="text/plain; charset=utf-8", cache=0, location=None):
