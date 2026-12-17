@@ -9,6 +9,8 @@ interface SessionSheetProps {
   visible: boolean;
   sessions: RouteSession[];
   price: number;
+  /** 打开时预选的团期下标（详情页点日期卡进入时用） */
+  initialIndex?: number;
   onClose: () => void;
   onConfirm: (index: number) => void;
 }
@@ -17,14 +19,15 @@ const SessionSheet: React.FC<SessionSheetProps> = ({
   visible,
   sessions,
   price,
+  initialIndex = -1,
   onClose,
   onConfirm
 }) => {
   const [selected, setSelected] = useState(-1);
 
   useEffect(() => {
-    if (visible) setSelected(-1);
-  }, [visible]);
+    if (visible) setSelected(initialIndex);
+  }, [visible, initialIndex]);
 
   const handleNext = () => {
     if (selected < 0) return;

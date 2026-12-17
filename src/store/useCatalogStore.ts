@@ -153,6 +153,7 @@ const normalizeRoute = (raw: Record<string, any>): Route => {
     .filter(Boolean);
   const itinerary = Array.isArray(raw.itinerary)
     ? raw.itinerary.map((item: Record<string, any>) => ({
+        day: String(item.day || ''),
         title: String(item.title || [item.day, item.title].filter(Boolean).join(' ')),
         desc: String(item.desc || item.detail || '')
       }))
@@ -164,6 +165,47 @@ const normalizeRoute = (raw: Record<string, any>): Route => {
         left: Number(item.left || 0)
       }))
     : [];
+  // 富内容字段：服务端按路线配置，缺省时保持空，详情页按空态降级
+  const gallery = strList(raw.gallery, []);
+  const designImages: string[][] = Array.isArray(raw.designImages)
+    ? raw.designImages.map((group: unknown) => (Array.isArray(group) ? group.map(String) : []))
+    : [];
+  const dayImages: Record<string, string> =
+    raw.dayImages && typeof raw.dayImages === 'object' && !Array.isArray(raw.dayImages)
+      ? Object.entries(raw.dayImages as Record<string, unknown>).reduce<Record<string, string>>(
+          (acc, [key, value]) => {
+            if (value) acc[String(key)] = String(value);
+            return acc;
+          },
+          {}
+        )
+      : {};
+  const moments = Array.isArray(raw.moments)
+    ? raw.moments
+        .filter((item: Record<string, any>) => item && (item.t || item.x))
+        .map((item: Record<string, any>) => ({ t: String(item.t || ''), x: String(item.x || '') }))
+    : [];
+  const refund: [string, string][] = Array.isArray(raw.refund)
+    ? raw.refund
+        .filter((item: unknown) => Array.isArray(item) && item.length >= 2)
+        .map((item: unknown[]) => [String(item[0]), String(item[1])] as [string, string])
+    : [];
+  const feeBlocks = raw.feeBlocks
+    ? {
+        includes: Array.isArray(raw.feeBlocks.includes)
+          ? raw.feeBlocks.includes.map((item: Record<string, any>) => ({
+              k: String(item.k || ''),
+              v: String(item.v || '')
+            }))
+          : [],
+        excludes: Array.isArray(raw.feeBlocks.excludes)
+          ? raw.feeBlocks.excludes.map((item: Record<string, any>) => ({
+              k: String(item.k || ''),
+              v: String(item.v || '')
+            }))
+          : []
+      }
+    : undefined;
 
   return {
     id: Number(raw.id),
@@ -199,6 +241,19 @@ const normalizeRoute = (raw: Record<string, any>): Route => {
         .map(item => item.trim())
         .filter(Boolean)
     ),
+    subtitle: String(raw.subtitle || ''),
+    duration: String(raw.duration || ''),
+    departCity: String(raw.departCity || ''),
+    openingImage: String(raw.openingImage || ''),
+    gallery,
+    designImages,
+    dayImages,
+    moments,
+    whyUs: strList(raw.whyUs ?? raw.why, []),
+    routeStops: strList(raw.routeStops, []),
+    refund,
+    feeBlocks,
+    notes: String(raw.notes || ''),
     detailMode: raw.detailMode === 'web' ? 'web' : raw.detailMode === 'native' ? 'native' : ''
   };
 };

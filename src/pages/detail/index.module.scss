@@ -2,466 +2,816 @@
 
 .page {
   min-height: 100vh;
-  padding-bottom: 180rpx;
-  background: $color-bg-page;
+  padding-bottom: 200rpx;
+  background: $color-bg-card;
 }
 
-.heroWrap {
-  position: relative;
-  height: 480rpx;
-}
-
+/* ---------- hero 图集 ---------- */
 .hero {
+  position: relative;
+  height: 900rpx;
+  overflow: hidden;
+  background: #e9ece9;
+}
+
+.heroSwiper {
   width: 100%;
-  height: 480rpx;
-  background: #dbe7df;
+  height: 900rpx;
 }
 
-.heroFade {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0.06) 40%, rgba(250, 250, 247, 0.98) 100%);
+.heroImg {
+  display: block;
+  width: 100%;
+  height: 900rpx;
 }
 
-.heroLevel {
+.heroDots {
   position: absolute;
-  top: 24rpx;
-  left: $page-padding;
-  padding: 6rpx 20rpx;
-  border-radius: 22rpx;
+  left: 0;
+  right: 0;
+  bottom: 24rpx;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  gap: 10rpx;
+}
+
+.heroDot {
+  width: 10rpx;
+  height: 10rpx;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.55);
+  transition: all $transition-fast;
+}
+
+.heroDotOn {
+  width: 28rpx;
+  border-radius: 6rpx;
+  background: #fff;
+}
+
+.heroCount {
+  position: absolute;
+  right: 20rpx;
+  bottom: 72rpx;
+  z-index: 2;
+  padding: 8rpx 18rpx;
+  border-radius: 24rpx;
   font-size: 21rpx;
   color: #fff;
   background: rgba(0, 0, 0, 0.45);
 }
 
-.std {
-  background: rgba(26, 173, 110, 0.92);
-}
-
-.lux {
-  background: rgba(155, 110, 220, 0.92);
-}
-
-.high {
-  background: rgba(40, 40, 40, 0.88);
-}
-
-.kid {
-  background: rgba(59, 124, 255, 0.92);
-}
-
-.infoCard {
-  position: relative;
-  z-index: 2;
-  margin: -72rpx $page-padding 0;
-  padding: 28rpx;
-  background: $color-bg-card;
-  border-radius: 28rpx;
-  box-shadow: 0 8rpx 28rpx rgba(30, 60, 40, 0.08);
-}
-
-.tagRow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10rpx;
-}
-
-.levelTag {
-  padding: 4rpx 14rpx;
-  border-radius: 8rpx;
-  font-size: 20rpx;
-  color: $color-text-white;
-  background: $color-primary;
-}
-
-.softTag {
-  padding: 4rpx 14rpx;
-  border-radius: 8rpx;
-  font-size: 20rpx;
-  color: $color-primary-dark;
-  background: $color-primary-soft;
-}
-
-.boardTag {
-  padding: 4rpx 14rpx;
-  border-radius: 8rpx;
-  font-size: 20rpx;
-  color: $color-text-secondary;
-  background: $color-bg-hover;
+/* ---------- 标题区 ---------- */
+.head {
+  padding: 30rpx $page-padding 0;
 }
 
 .name {
   display: block;
-  margin-top: 16rpx;
   font-size: 38rpx;
-  font-weight: $font-weight-bold;
-  line-height: 1.35;
+  font-weight: $font-weight-semibold;
+  line-height: 1.5;
   color: $color-text-primary;
+}
+
+.nameSub {
+  display: block;
+  margin-top: 8rpx;
+  font-size: 25rpx;
+  line-height: 1.6;
+  color: $color-text-secondary;
 }
 
 .slogan {
   display: block;
-  margin-top: 8rpx;
-  font-size: 24rpx;
-  color: $color-text-tertiary;
+  margin-top: 12rpx;
+  font-size: 27rpx;
+  line-height: 1.7;
+  color: $color-text-secondary;
 }
 
-.sellPoints {
+.tags {
   display: flex;
   flex-wrap: wrap;
   gap: 10rpx;
   margin-top: 18rpx;
 }
 
-.sellPoint {
+.tag {
   padding: 6rpx 16rpx;
-  border-radius: 10rpx;
+  border-radius: $radius-xs;
   font-size: 22rpx;
-  color: #4a6b58;
+  color: $color-text-secondary;
+  background: $color-bg-hover;
+}
+
+.levelRow {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin-top: 18rpx;
+}
+
+.boardTag {
+  padding: 4rpx 14rpx;
+  border-radius: $radius-xs;
+  font-size: 21rpx;
+}
+
+.levelText {
+  font-size: 24rpx;
+  color: $color-text-tertiary;
+}
+
+/* ---------- 集合 / 行程点 ---------- */
+.meta {
+  margin-top: 24rpx;
+  padding: 0 $page-padding;
+}
+
+.metaRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 16rpx;
+  font-size: 25rpx;
+  line-height: 1.9;
+}
+
+.metaKey {
+  flex: none;
+  color: $color-text-tertiary;
+}
+
+.metaVal {
+  flex: 1;
+  color: $color-text-secondary;
+}
+
+/* ---------- 成团保障 ---------- */
+.guar {
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+  margin: 24rpx $page-padding 0;
+  padding: 20rpx 22rpx;
+  border-radius: $radius-sm;
   background: $color-bg-muted;
 }
 
-.priceRow {
+.guarTitle {
+  flex: none;
+  font-size: 25rpx;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.guarItems {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6rpx 16rpx;
+}
+
+.guarItem {
+  font-size: 23rpx;
+  color: $color-text-secondary;
+
+  &::before {
+    content: '·';
+    margin-right: 4rpx;
+    color: $color-price;
+  }
+}
+
+/* ---------- 团期 ---------- */
+.period {
+  margin-top: 30rpx;
+  padding: 0 0 8rpx;
+}
+
+.periodHead {
+  display: flex;
+  align-items: baseline;
+  gap: 12rpx;
+  padding: 0 $page-padding;
+}
+
+.periodTitle {
+  font-size: 30rpx;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.periodHint {
+  font-size: 22rpx;
+  color: $color-text-tertiary;
+}
+
+.months {
+  display: flex;
+  gap: 12rpx;
+  padding: 18rpx $page-padding 0;
+}
+
+.monthChip {
+  padding: 8rpx 18rpx;
+  border: 1rpx solid $color-border;
+  border-radius: $radius-xs;
+  font-size: 22rpx;
+  color: $color-text-tertiary;
+}
+
+.monthChipOn {
+  color: $color-price;
+  border-color: $color-price;
+  background: $color-price-soft;
+}
+
+.dates {
+  width: 100%;
+  margin-top: 18rpx;
+  padding: 0 $page-padding;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
+.dateCard {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 150rpx;
+  margin-right: 14rpx;
+  padding: 14rpx 0;
+  border: 1rpx solid $color-border;
+  border-radius: $radius-sm;
+  text-align: center;
+}
+
+.dateCardOff {
+  opacity: 0.45;
+}
+
+.dateWeek {
+  font-size: 20rpx;
+  line-height: 1.4;
+  color: $color-text-tertiary;
+}
+
+.dateNum {
+  margin-top: 4rpx;
+  font-size: 26rpx;
+  font-weight: $font-weight-semibold;
+  line-height: 1.5;
+  color: $color-text-primary;
+}
+
+.datePrice {
+  font-size: 20rpx;
+  line-height: 1.6;
+  color: $color-text-tertiary;
+}
+
+.dateLeft {
+  font-size: 20rpx;
+  line-height: 1.6;
+  color: $color-price;
+}
+
+.teamRow {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
-  margin-top: 22rpx;
+  align-items: center;
+  margin: 20rpx $page-padding 0;
+  padding: 18rpx 22rpx;
+  border: 1rpx solid $color-border;
+  border-radius: $radius-sm;
+  font-size: 24rpx;
+  color: $color-text-secondary;
 }
 
-.priceWrap {
+.teamLabel {
+  color: $color-text-secondary;
+}
+
+.teamSize {
+  color: $color-text-primary;
+  font-weight: $font-weight-medium;
+}
+
+.periodNote {
+  display: block;
+  margin: 14rpx $page-padding 0;
+  font-size: 22rpx;
+  line-height: 1.8;
+  color: $color-text-tertiary;
+}
+
+.buyRow {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  margin: 20rpx $page-padding 0;
+}
+
+.buyPrice {
+  flex: 1;
   display: flex;
   align-items: baseline;
-  gap: 4rpx;
+  gap: 6rpx;
 }
 
-.price {
+.buyNum {
   font-size: 44rpx;
   font-weight: $font-weight-bold;
   color: $color-price;
 }
 
-.priceUnit {
+.buyUnit {
   font-size: 22rpx;
-  color: $color-price;
-}
-
-.priceChild {
-  margin-left: 14rpx;
-  font-size: 22rpx;
-  color: $color-text-secondary;
-}
-
-.groupSize {
-  font-size: 21rpx;
   color: $color-text-tertiary;
 }
 
-.keybar {
-  display: flex;
-  margin: 24rpx $page-padding 0;
-  padding: 22rpx 0;
-  background: $color-bg-card;
-  border-radius: 20rpx;
-  box-shadow: $shadow-card;
+.buyChild {
+  margin-left: 10rpx;
+  font-size: 22rpx;
+  color: $color-text-tertiary;
 }
 
-.keyItem {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6rpx;
-  padding: 0 8rpx;
-  border-right: 1rpx solid $color-divider;
-  text-align: center;
+.buyBtn {
+  flex: none;
+  padding: 0 56rpx;
+  height: 80rpx;
+  border-radius: $radius-button;
+  font-size: 28rpx;
+  font-weight: $font-weight-semibold;
+  color: $color-text-white;
+  background: $color-primary;
+  @include flex-center;
 
-  &:last-child {
-    border-right: none;
+  &:active {
+    opacity: 0.9;
   }
 }
 
-.keyLabel {
-  font-size: 20rpx;
-  color: $color-text-tertiary;
-}
-
-.keyValue {
-  font-size: 23rpx;
-  font-weight: $font-weight-semibold;
-  color: $color-text-primary;
-}
-
-.safeCard {
-  margin: 24rpx $page-padding 0;
-  padding: 26rpx;
-  border-radius: 24rpx;
-  background: linear-gradient(135deg, #123b28, #1aad6e);
-}
-
-.safeTitle {
-  display: block;
-  margin-bottom: 12rpx;
-  font-size: 28rpx;
-  font-weight: $font-weight-bold;
-  color: #fff;
-}
-
-.safeRow {
-  display: flex;
-  align-items: flex-start;
-  gap: 8rpx;
-  margin-top: 8rpx;
-  font-size: 22rpx;
-  line-height: 1.6;
-  color: rgba(255, 255, 255, 0.92);
-}
-
-.safeDot {
-  font-size: 20rpx;
-  color: #b6f0d3;
-}
-
+/* ---------- 页内 tabs ---------- */
 .tabs {
+  position: sticky;
+  top: 0;
+  z-index: 30;
   display: flex;
-  margin: 28rpx $page-padding 0;
-  background: $color-bg-card;
-  border-radius: 24rpx 24rpx 0 0;
+  margin-top: 30rpx;
+  padding: 0 $page-padding;
+  background: rgba(255, 255, 255, 0.98);
   border-bottom: 1rpx solid $color-divider;
 }
 
-.tabItem {
+.tab {
   position: relative;
-  flex: 1;
-  padding: 24rpx 0;
-  text-align: center;
-  font-size: 26rpx;
-  color: $color-text-tertiary;
+  padding: 24rpx 26rpx;
+  font-size: 28rpx;
+  font-weight: $font-weight-medium;
+  color: $color-text-secondary;
 }
 
-.tabItemOn {
+.tabOn {
   color: $color-primary;
-  font-weight: $font-weight-bold;
+  font-weight: $font-weight-semibold;
 
   &::after {
     content: '';
     position: absolute;
+    left: 26rpx;
+    right: 26rpx;
     bottom: 0;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 40rpx;
-    height: 6rpx;
-    border-radius: 3rpx;
+    height: 4rpx;
+    border-radius: 2rpx;
     background: $color-primary;
   }
 }
 
-.tabBody {
-  min-height: 420rpx;
-  margin: 0 $page-padding;
-  padding: 28rpx;
-  background: $color-bg-card;
-  border-radius: 0 0 24rpx 24rpx;
+/* ---------- 通用分区 ---------- */
+.section {
+  padding: 0 $page-padding;
 }
 
-.highlight {
-  display: flex;
-  align-items: flex-start;
-  gap: 12rpx;
-  margin-bottom: 16rpx;
-}
-
-.highlightDot {
-  margin-top: 4rpx;
-  font-size: 16rpx;
-  color: $color-primary;
-}
-
-.highlightText {
-  flex: 1;
-  font-size: 25rpx;
-  line-height: 1.7;
-  color: $color-text-secondary;
-}
-
-.say {
-  margin-top: 12rpx;
-  padding: 22rpx;
-  border-left: 6rpx solid $color-primary;
-  border-radius: 12rpx;
-  background: #f3f8f5;
-}
-
-.sayLabel {
+.coverImg {
   display: block;
-  margin-bottom: 8rpx;
-  font-size: 23rpx;
-  font-weight: $font-weight-semibold;
-  color: $color-primary-dark;
+  width: calc(100% + 64rpx);
+  height: 520rpx;
+  margin: 30rpx -32rpx 0;
+  background: $color-bg-hover;
 }
 
-.sayText {
-  font-size: 24rpx;
-  line-height: 1.8;
+.paras {
+  margin-top: 24rpx;
+}
+
+.para {
+  display: block;
+  margin-bottom: 16rpx;
+  font-size: 27rpx;
+  line-height: 1.95;
   color: $color-text-secondary;
+  text-align: justify;
 }
 
-.timeline {
+.paraLead {
+  font-size: 29rpx;
+  color: $color-text-primary;
+}
+
+.h2Wrap {
+  margin-top: 44rpx;
+  margin-bottom: 18rpx;
+}
+
+.h2 {
   position: relative;
-  padding-left: 28rpx;
+  display: block;
+  padding-left: 18rpx;
+  font-size: 31rpx;
+  font-weight: $font-weight-semibold;
+  line-height: 1.5;
+  color: $color-text-primary;
 
   &::before {
     content: '';
     position: absolute;
-    left: 9rpx;
-    top: 12rpx;
-    bottom: 12rpx;
-    width: 3rpx;
-    background: #dceee4;
+    left: 0;
+    top: 8rpx;
+    bottom: 8rpx;
+    width: 8rpx;
+    border-radius: 4rpx;
+    background: $color-price;
   }
 }
 
-.timelineItem {
+.h2Note {
+  display: block;
+  margin-top: 8rpx;
+  padding-left: 18rpx;
+  font-size: 22rpx;
+  color: $color-text-tertiary;
+}
+
+.h3 {
   position: relative;
-  margin-bottom: 28rpx;
+  display: block;
+  margin: 32rpx 0 16rpx;
+  padding-left: 18rpx;
+  font-size: 29rpx;
+  font-weight: $font-weight-semibold;
+  line-height: 1.5;
+  color: $color-text-primary;
 
-  &:last-child {
-    margin-bottom: 0;
+  &::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 8rpx;
+    bottom: 8rpx;
+    width: 8rpx;
+    border-radius: 4rpx;
+    background: $color-price;
   }
 }
 
-.timelineDot {
-  position: absolute;
-  left: -28rpx;
-  top: 8rpx;
-  width: 16rpx;
-  height: 16rpx;
-  border-radius: 50%;
-  background: $color-primary;
-  border: 4rpx solid #fff;
-  box-shadow: 0 0 0 3rpx #bfe6d4;
+/* ---------- 瞬间卡片 ---------- */
+.moment {
+  margin-bottom: 14rpx;
+  padding: 22rpx 24rpx;
+  border-radius: $radius-sm;
+  background: $color-bg-muted;
 }
 
-.timelineTitle {
+.momentT {
+  display: block;
+  margin-bottom: 6rpx;
+  font-size: 27rpx;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.momentX {
   display: block;
   font-size: 26rpx;
-  font-weight: $font-weight-semibold;
-  color: $color-text-primary;
+  line-height: 1.9;
+  color: $color-text-secondary;
 }
 
-.timelineDesc {
+/* ---------- 要点列表 ---------- */
+.bullets {
+  margin-top: 18rpx;
+}
+
+.bullet {
+  display: flex;
+  align-items: flex-start;
+  gap: 12rpx;
+  padding: 8rpx 0;
+}
+
+.bulletDot {
+  flex: none;
+  min-width: 24rpx;
+  font-size: 24rpx;
+  line-height: 1.85;
+  color: $color-price;
+}
+
+.bulletText {
+  flex: 1;
+  font-size: 26rpx;
+  line-height: 1.85;
+  color: $color-text-secondary;
+}
+
+/* ---------- 路线设计 ---------- */
+.design {
+  margin-top: 30rpx;
+}
+
+.designNum {
+  display: block;
+  font-size: 24rpx;
+  font-weight: $font-weight-semibold;
+  letter-spacing: 2rpx;
+  color: $color-price;
+}
+
+.designTitle {
   display: block;
   margin-top: 6rpx;
-  font-size: 23rpx;
-  line-height: 1.7;
-  color: $color-text-tertiary;
+  font-size: 29rpx;
+  font-weight: $font-weight-semibold;
+  line-height: 1.6;
+  color: $color-text-primary;
 }
 
-.feeTitle {
+.designBody {
   display: block;
-  margin: 8rpx 0 12rpx;
-  font-size: 25rpx;
-  font-weight: $font-weight-semibold;
-  color: $color-text-primary;
+  margin-top: 10rpx;
+  font-size: 26rpx;
+  line-height: 1.9;
+  color: $color-text-secondary;
+  text-align: justify;
+}
 
-  &:not(:first-child) {
-    margin-top: 28rpx;
+.designImgs {
+  display: flex;
+  gap: 8rpx;
+  margin-top: 16rpx;
+}
+
+.designImg {
+  flex: 1;
+  height: 320rpx;
+  border-radius: $radius-xs;
+  background: $color-bg-hover;
+}
+
+.designImgWide {
+  height: 420rpx;
+}
+
+/* ---------- 表格 ---------- */
+.tbl {
+  overflow: hidden;
+  border: 1rpx solid $color-border;
+  border-radius: $radius-sm;
+}
+
+.tblRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 12rpx;
+  padding: 18rpx 20rpx;
+  font-size: 25rpx;
+  border-bottom: 1rpx solid $color-divider;
+
+  &:last-child {
+    border-bottom: none;
   }
 }
 
-.feeRow {
-  display: flex;
-  align-items: flex-start;
-  gap: 10rpx;
-  margin-bottom: 12rpx;
+.tblDay {
+  flex: none;
+  width: 48rpx;
+  font-weight: $font-weight-semibold;
+  color: $color-price;
 }
 
-.feePlus {
-  font-size: 24rpx;
-  color: $color-primary;
+.tblTitle {
+  flex: 1;
+  line-height: 1.7;
+  color: $color-text-primary;
 }
 
-.feeMinus {
-  font-size: 24rpx;
+.tblMeta {
+  flex: none;
+  font-size: 22rpx;
+  line-height: 1.7;
   color: $color-text-tertiary;
 }
 
-.feeText {
-  flex: 1;
-  font-size: 24rpx;
-  line-height: 1.7;
+.tblNote {
+  display: block;
+  margin-top: 12rpx;
+  font-size: 21rpx;
+  line-height: 1.8;
+  color: $color-text-tertiary;
+}
+
+.refundKey {
+  flex: none;
+  width: 300rpx;
   color: $color-text-secondary;
 }
 
-.noticeRow {
+.refundVal {
+  flex: 1;
+  color: $color-text-primary;
+}
+
+/* ---------- 每日行程 ---------- */
+.day {
+  padding: 26rpx 0 6rpx;
+  border-bottom: 1rpx solid $color-divider;
+
+  &:last-child {
+    border-bottom: none;
+  }
+}
+
+.dayTop {
   display: flex;
-  align-items: flex-start;
+  align-items: baseline;
   gap: 14rpx;
-  margin-bottom: 18rpx;
 }
 
-.noticeIndex {
-  width: 34rpx;
-  height: 34rpx;
-  margin-top: 2rpx;
+.dayBadge {
+  flex: none;
+  width: 48rpx;
+  height: 48rpx;
   border-radius: 50%;
-  font-size: 20rpx;
-  color: $color-primary-dark;
-  background: $color-primary-soft;
+  font-size: 21rpx;
+  font-weight: $font-weight-semibold;
+  color: $color-price;
+  background: $color-price-soft;
   @include flex-center;
-  flex-shrink: 0;
 }
 
-.noticeText {
+.dayTitle {
   flex: 1;
-  font-size: 24rpx;
-  line-height: 1.7;
-  color: $color-text-secondary;
+  font-size: 29rpx;
+  font-weight: $font-weight-semibold;
+  line-height: 1.5;
+  color: $color-text-primary;
 }
 
+.dayMeta {
+  display: block;
+  margin-top: 8rpx;
+  padding-left: 62rpx;
+  font-size: 22rpx;
+  line-height: 1.7;
+  color: $color-text-tertiary;
+}
+
+.dayImg {
+  display: block;
+  width: 100%;
+  height: 400rpx;
+  margin-top: 16rpx;
+  border-radius: $radius-sm;
+  background: $color-bg-hover;
+}
+
+.dayText {
+  display: block;
+  margin-top: 14rpx;
+  font-size: 26rpx;
+  line-height: 1.9;
+  color: $color-text-secondary;
+  text-align: justify;
+}
+
+/* ---------- 费用 / 须知 ---------- */
+.feeItem {
+  margin-bottom: 16rpx;
+}
+
+.feeK {
+  display: block;
+  margin-bottom: 4rpx;
+  font-size: 25rpx;
+  font-weight: $font-weight-medium;
+  color: $color-text-primary;
+}
+
+.feeV {
+  display: block;
+  font-size: 26rpx;
+  line-height: 1.9;
+  color: $color-text-secondary;
+  text-align: justify;
+}
+
+.noteBody {
+  display: block;
+  font-size: 25rpx;
+  line-height: 1.95;
+  color: $color-text-secondary;
+  text-align: justify;
+}
+
+.service {
+  margin: 36rpx 0 40rpx;
+  padding: 24rpx;
+  border-radius: $radius-sm;
+  background: $color-primary-soft;
+}
+
+.serviceTitle {
+  display: block;
+  margin-bottom: 6rpx;
+  font-size: 25rpx;
+  font-weight: $font-weight-semibold;
+  color: $color-primary-dark;
+}
+
+.serviceText {
+  font-size: 23rpx;
+  line-height: 1.8;
+  color: #4a6b58;
+}
+
+/* ---------- 底部操作栏 ---------- */
 .bottomBar {
   position: fixed;
   left: 0;
   right: 0;
   bottom: 0;
-  z-index: 20;
+  z-index: 40;
   display: flex;
   align-items: center;
-  gap: 20rpx;
-  padding: 16rpx $page-padding;
-  padding-bottom: calc(16rpx + env(safe-area-inset-bottom));
-  background: $color-bg-card;
+  gap: 16rpx;
+  padding: 14rpx $page-padding;
+  padding-bottom: calc(14rpx + env(safe-area-inset-bottom));
+  background: rgba(255, 255, 255, 0.98);
   border-top: 1rpx solid $color-divider;
 }
 
-.fav {
+.iconBtn {
+  flex: none;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  width: 96rpx;
-  flex-shrink: 0;
+  width: 82rpx;
 }
 
-.favIcon {
-  font-size: 34rpx;
+.iconGlyph {
+  font-size: 32rpx;
   line-height: 1.2;
   color: $color-text-tertiary;
 }
 
-.favIconOn {
+.iconGlyphOn {
   color: $color-price;
 }
 
-.favText {
-  font-size: 19rpx;
+.iconText {
+  font-size: 18rpx;
+  color: $color-text-tertiary;
+}
+
+.barPrice {
+  flex: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 4rpx;
+}
+
+.barPriceNum {
+  font-size: 40rpx;
+  font-weight: $font-weight-bold;
+  color: $color-price;
+}
+
+.barPriceUnit {
+  font-size: 20rpx;
   color: $color-text-tertiary;
 }
 
 .cta {
-  flex: 1;
-  height: 84rpx;
+  flex: none;
+  padding: 0 52rpx;
+  height: 80rpx;
   border-radius: $radius-button;
-  font-size: 30rpx;
+  font-size: 29rpx;
   font-weight: $font-weight-semibold;
   color: $color-text-white;
   background: $color-primary;
@@ -478,6 +828,7 @@
   background: $color-text-disabled;
 }
 
+/* ---------- 异常态 ---------- */
 .missing {
   min-height: 70vh;
   display: flex;
@@ -509,8 +860,8 @@
 
 .emptyTip {
   display: block;
-  padding: 48rpx 24rpx;
+  padding: 40rpx 0;
   font-size: 26rpx;
-  color: #8a8f99;
+  color: $color-text-tertiary;
   text-align: center;
 }
