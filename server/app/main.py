@@ -297,59 +297,6 @@ def coupon_available(conn, openid: str, exclude_id: str | None = None) -> bool:
     return conn.execute(sql, args).fetchone()["c"] == 0
 
 
-def seed_demo(conn, openid: str) -> None:
-    """开发登录首次使用时写入演示数据，真实微信登录不受影响。"""
-    if conn.execute("SELECT COUNT(*) AS c FROM orders WHERE openid=?", (openid,)).fetchone()["c"]:
-        return
-    now = now_ms()
-    huihang, moganshan, wugong, anji = ROUTES[1], ROUTES[2], ROUTES[3], ROUTES[5]
-    rows = [
-        ("paid", huihang, 0, 2, 0, 1398, now - 3 * 86400000, now - 3 * 86400000 + 300000, None, True),
-        ("pending", moganshan, 0, 2, 0, 2598, now - 8 * 60000, now + 22 * 60000, None, False),
-        ("completed", wugong, 0, 1, 0, 1299, now - 38 * 86400000, now - 38 * 86400000 + 180000, None, True),
-        ("refunded", anji, 0, 2, 1, 2397, now - 20 * 86400000, now - 20 * 86400000 + 120000, now - 10 * 86400000, False),
-    ]
-    travelers = [
-        {"name": "张亮点", "phone": "13800000000", "type": "adult"},
-        {"name": "李稻草", "phone": "13911111111", "type": "adult"},
-        {"name": "张小亮", "phone": "13722222222", "type": "child"},
-    ]
-    order_ids: list[str] = []
-    for i, (status, route, idx, adults, children, total, created, expire, refunded, notice) in enumerate(rows):
-        session = route["sessions"][idx]
-        oid = f"LD2026{now % 100000}{100 + i}"
-        order_ids.append(oid)
-        conn.execute(
-            """INSERT INTO orders (id,openid,route_id,route_name,route_image,level,session_index,session_date,
-            session_week,adults,children,adult_price,child_price,travelers,coupon_amount,total,status,
-            created_at,expire_at,paid_at,refunded_at,notice_enabled)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-            (
-                oid, openid, route["id"], route["name"], route["image"], route["level"], idx, session["date"],
-                session["week"], adults, children, route["price"], route["childPrice"], json.dumps(travelers[: adults + children], ensure_ascii=False),
-                0, total, status, created, expire,
-                None if status in ("pending", "cancelled") else created + 200000, refunded, int(notice),
-            ),
-        )
-    contacts = [
-        ("张亮点", "13800000000", "330106199001011234", "adult"),
-        ("李稻草", "13911111111", "330106199205062345", "adult"),
-        ("王小满", "13633333333", "330106199408083456", "adult"),
-        ("张小亮", "13722222222", "330106201806064567", "child"),
-        ("刘一诺", "13544444444", "330106201909095678", "child"),
-    ]
-    for name, phone, id_card, ctype in contacts:
-        conn.execute(
-            "INSERT INTO travelers (id,openid,name,phone,id_card,type,created_at) VALUES (?,?,?,?,?,?,?)",
-            (gen_id("C"), openid, name, phone, id_card, ctype, now),
-        )
-    conn.execute("INSERT OR IGNORE INTO contracts (openid,order_id,signed_at) VALUES (?,?,?)", (openid, order_ids[2], now))
-    conn.execute(
-        "INSERT OR IGNORE INTO invoices (order_id,openid,title_type,title,tax_no,amount,status,created_at) VALUES (?,?,?,?,?,?,?,?)",
-        (order_ids[2], openid, "personal", "张亮点", None, 1299, "done", now - 30 * 86400000),
-    )
-
-
 @app.get("/api/health")
 def health() -> dict:
     return {"ok": True, "service": "liangdian-api", "time": now_ms()}
@@ -440,8 +387,6 @@ async def login(body: LoginIn) -> dict:
                 "INSERT INTO users (openid,nickname,phone,avatar,created_at) VALUES (?,?,?,?,?)",
                 (openid, profile_name, "" if is_wechat else phone, "", now),
             )
-            if openid.startswith("dev_"):
-                seed_demo(conn, openid)
         elif not is_wechat:
             # 演示登录允许主动覆盖资料；微信登录的资料由 /api/me 修改
             conn.execute(

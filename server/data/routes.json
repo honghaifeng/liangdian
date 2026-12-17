@@ -152,7 +152,7 @@
       "出发前 7 天可无损改期一次",
       "不成团全额退款并赔付高铁票损失"
     ],
-    "published": true,
+    "published": false,
     "sort": 10,
     "category": "hiking"
   },
@@ -235,7 +235,7 @@
       "民宿房型随机分配，可补差升级",
       "出发前 7 天可无损改期一次"
     ],
-    "published": true,
+    "published": false,
     "sort": 20,
     "category": "weekend"
   },
@@ -322,7 +322,7 @@
       "山顶昼夜温差大，需备保暖衣物",
       "不成团全额退款并赔付高铁票损失"
     ],
-    "published": true,
+    "published": false,
     "sort": 30,
     "category": "hiking"
   },
@@ -416,7 +416,7 @@
       "雨崩村住宿条件有限，请做好心理准备",
       "出发前 10 天可无损改期一次"
     ],
-    "published": true,
+    "published": false,
     "sort": 40,
     "category": "hiking"
   },
@@ -494,7 +494,7 @@
       "行程以亲子体验为主，强度低",
       "出发前 7 天可无损改期一次"
     ],
-    "published": true,
+    "published": false,
     "sort": 50,
     "category": "weekend"
   },
@@ -588,7 +588,7 @@
       "1 名成人最多携带 2 名儿童",
       "出发前 10 天可无损改期一次"
     ],
-    "published": true,
+    "published": false,
     "sort": 60,
     "category": "domestic"
   },
@@ -689,7 +689,7 @@
       "行程含少量步行，强度低",
       "出发前 10 天可无损改期一次"
     ],
-    "published": true,
+    "published": false,
     "sort": 70,
     "category": "domestic"
   },
@@ -785,7 +785,7 @@
       "滑雪为自选项目，注意安全",
       "出发前 15 天可无损改期一次"
     ],
-    "published": true,
+    "published": false,
     "sort": 80,
     "category": "winter"
   },
@@ -883,7 +883,7 @@
       "可代办日本签证，需提前 30 天提交材料",
       "出发前 15 天可无损改期一次"
     ],
-    "published": true,
+    "published": false,
     "sort": 90,
     "category": "smallgroup"
   },
@@ -995,7 +995,7 @@
       "当地宗教习俗较多，请尊重",
       "出发前 15 天可无损改期一次"
     ],
-    "published": true,
+    "published": false,
     "sort": 100,
     "category": "smallgroup"
   },
